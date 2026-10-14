@@ -113,13 +113,9 @@ public class ContratoController {
     // POST: registrar pago mensual con cálculo de mora
     @PostMapping("/{id}/liquidaciones")
     public ResponseEntity<?> registrarLiquidacion(@PathVariable Integer id,
-                                                   @RequestBody LiquidacionMensual liq) {
+                                                   @jakarta.validation.Valid @RequestBody com.inmobiliaria.backend.dto.CobroRequest cobro) {
         try {
-            if (liq.getContrato() == null) {
-                liq.setContrato(new ContratoOperacion());
-            }
-            liq.getContrato().setIdOperacion(id);
-            return ResponseEntity.ok(cobranzaService.registrarCobro(liq));
+            return ResponseEntity.ok(cobranzaService.registrarCobro(cobro.aLiquidacion(id)));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", com.inmobiliaria.backend.config.Errores.msg(e)));
         }

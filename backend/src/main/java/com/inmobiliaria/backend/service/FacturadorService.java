@@ -5,7 +5,6 @@ import com.inmobiliaria.backend.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.Month;
 import java.util.*;
@@ -94,32 +93,6 @@ public class FacturadorService {
             .orElseThrow(() -> new RuntimeException("Factura no encontrada: " + idFactura));
         f.setEstadoPago(FacturaServicio.EstadoPago.Pendiente);
         return facturaRepo.save(f);
-    }
-
-    // ── Cálculos de saldos ────────────────────────────────────────────────
-
-    public BigDecimal getSaldoInmobiliaria(Integer idInmobiliaria) {
-        BigDecimal ingresos   = BigDecimal.ZERO;
-        BigDecimal gastos     = BigDecimal.ZERO;
-        BigDecimal prestamos  = BigDecimal.ZERO;
-        BigDecimal comisiones = BigDecimal.ZERO;
-
-        // (implementación simplificada — datos reales provienen de las tablas)
-        // TODO: calcular sobre Movimientos_Financieros cuando estén disponibles
-
-        return ingresos.subtract(gastos).subtract(prestamos).add(comisiones);
-    }
-
-    /**
-     * Retorna todos los movimientos para el balance general.
-     */
-    public Map<String, Object> getMovimientosParaBalance() {
-        return new HashMap<>(); // TODO: implementar con datos reales
-    }
-
-    public BigDecimal getTotalFacturasPendientes(Integer idInmobiliaria) {
-        // TODO: calcular sobre las facturas de servicios de todas las propiedades
-        return BigDecimal.ZERO;
     }
 
     // ── Consulta de pendientes ────────────────────────────────────────────

@@ -48,6 +48,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     @Autowired
     private UsuarioAutenticacionService usuarioService;
 
+    @Autowired
+    private SesionesRevocadas sesionesRevocadas;
+
     @Autowired(required = false)
     private FirebaseService firebaseService;
 
@@ -81,6 +84,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         // 1. JWT propio
         if (jwtProvider.validateToken(token)) {
+            // Sesión cerrada por el usuario (logout): el token sigue firmado y sin vencer, pero ya no sirve
+            if (sesionesRevocadas.estaRevocado(jwtProvider.getIdFromToken(token))) {
+                filterChain.doFilter(request, response);
+                return;
+            }
             String username = jwtProvider.getUsernameFromToken(token);
             UsuarioAutenticacion usuario = usuarioRepository.findByUsername(username).orElse(null);
             if (usuario != null && Boolean.TRUE.equals(usuario.getActivo())) {

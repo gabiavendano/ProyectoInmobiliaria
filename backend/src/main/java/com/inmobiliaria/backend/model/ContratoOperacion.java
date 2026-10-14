@@ -1,5 +1,6 @@
 package com.inmobiliaria.backend.model;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import lombok.Data;
 import java.math.BigDecimal;
@@ -37,6 +38,7 @@ public class ContratoOperacion {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "estado_contrato")
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)   // lo decide el servidor (crear, activar, rescindir...), nunca el formulario
     private EstadoContrato estadoContrato = EstadoContrato.Vigente;
 
     @Column(name = "fecha_inicio", nullable = false)
@@ -55,6 +57,7 @@ public class ContratoOperacion {
     private String estadoOperacion = "Borrador";
 
     @Column(name = "usuario_responsable", length = 255)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)   // lo pone el servidor con el usuario logueado
     private String usuarioResponsable;
 
     // ── IDENTIFICACION CORREDOR (Art. 32, 36 Ley 25.028) ──────────

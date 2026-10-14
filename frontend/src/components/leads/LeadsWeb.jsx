@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { getLeads, getConsultas, actualizarConsulta, convertirLead } from "../../services/api";
+import { getLeads, getConsultas, actualizarConsulta, convertirLead, getAgendaPendientes } from "../../services/api";
+import SeguimientoConsulta from "./SeguimientoConsulta";
 import { fmtFecha, numeroWhatsApp } from "../../utils/personas";
 import { avisar } from "../../utils/avisos";
 
-const ESTADOS = ["Todas", "Nueva", "Contactada", "Descartada"];
-const BADGE_ESTADO = { Nueva: "badge-warning", Contactada: "badge-green", Descartada: "badge-red" };
+// Etapas de una consulta, de recién llegada a cerrada (Ganada o Descartada)
+const ETAPAS = ["Nueva", "Contactada", "Visita agendada", "En negociación", "Ganada", "Descartada"];
+const ESTADOS = ["Todas", ...ETAPAS];
+const BADGE_ESTADO = { Nueva: "badge-warning", Contactada: "badge-green", "Visita agendada": "badge-blue", "En negociación": "badge-blue", Ganada: "badge-green", Descartada: "badge-red" };
+const COLOR_ESTADO = { Nueva: "#E65100", Contactada: "#2E7D32", "Visita agendada": "#1565C0", "En negociación": "#6A1B9A", Ganada: "#2E7D32", Descartada: "#999" };
 
 const fmtHora = (iso) => {
   if (!iso) return "";
@@ -23,16 +27,24 @@ function LeadsWeb({ onVerClientes }) {
   const [dni, setDni] = useState("");
   const [tel, setTel] = useState("");
   const [guardando, setGuardando] = useState(false);
+  const [pendientes, setPendientes] = useState([]);        // visitas y recordatorios sin cumplir (de todas las consultas)
+  const [siguiendo, setSiguiendo] = useState(null);        // consulta cuyo seguimiento está abierto
 
   const cargar = () =>
-    Promise.all([getConsultas(), getLeads()])
-      .then(([c, l]) => { setConsultas(c.data); setLeads(l.data); })
+    Promise.all([getConsultas(), getLeads(), getAgendaPendientes()])
+      .then(([c, l, p]) => { setConsultas(c.data); setLeads(l.data); setPendientes(p.data); })
       .catch(err => avisar(`No se pudieron cargar los leads: ${errMsg(err)}`))
       .finally(() => setCargando(false));
 
   useEffect(() => { cargar(); }, []);
 
+  // Si la lista se recarga (por ejemplo al agendar una visita), la ventana de seguimiento muestra la etapa actualizada
+  useEffect(() => {
+    setSiguiendo(prev => prev ? (consultas.find(c => c.idConsulta === prev.idConsulta) || prev) : prev);
+  }, [consultas]);
+
   const nuevas = useMemo(() => consultas.filter(c => c.estado === "Nueva").length, [consultas]);
+  const vencidas = useMemo(() => pendientes.filter(p => p.vencida).length, [pendientes]);
   const visibles = useMemo(
     () => consultas.filter(c => filtro === "Todas" || c.estado === filtro),
     [consultas, filtro]
@@ -43,6 +55,7 @@ function LeadsWeb({ onVerClientes }) {
     try {
       const { data } = await actualizarConsulta(c.idConsulta, { estado });
       setConsultas(prev => prev.map(x => x.idConsulta === c.idConsulta ? data : x));
+      setSiguiendo(prev => prev && prev.idConsulta === c.idConsulta ? data : prev);
     } catch (err) { avisar(`No se pudo actualizar: ${errMsg(err)}`); }
   };
 
@@ -106,9 +119,25 @@ function LeadsWeb({ onVerClientes }) {
           <div className="card-header">
             <span className="card-title"><i className="fa-regular fa-envelope"></i> Consultas recibidas desde la web</span>
             <select className="select-filtro" value={filtro} onChange={(e) => setFiltro(e.target.value)} style={{ maxWidth: "180px" }}>
-              {ESTADOS.map(s => <option key={s} value={s}>{s === "Todas" ? "Todas" : `${s}s`}</option>)}
+              {ESTADOS.map(s => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
+          {pendientes.length > 0 && (
+            <div style={{ margin: "15px 20px 0", padding: "12px 14px", borderRadius: "8px", background: vencidas > 0 ? "#FFEBEE" : "#FFF8E1", border: `1px solid ${vencidas > 0 ? "#E57373" : "#FFD54F"}` }}>
+              <strong><i className="fa-regular fa-calendar-check"></i> Agenda pendiente ({pendientes.length}){vencidas > 0 ? ` · ${vencidas} vencida${vencidas === 1 ? "" : "s"}` : ""}</strong>
+              <ul style={{ margin: "6px 0 0", paddingLeft: "18px", fontSize: "0.9rem" }}>
+                {pendientes.slice(0, 6).map(p => (
+                  <li key={p.idAgenda}>
+                    <button type="button" className="btn btn-outline btn-sm" style={{ marginRight: "6px" }}
+                      onClick={() => { const c = consultas.find(x => x.idConsulta === p.idConsulta); if (c) setSiguiendo(c); }}>Abrir</button>
+                    {fmtHora(p.fechaHora)} · {p.tipo} · {p.nombre || "Sin nombre"}{p.propiedadTitulo ? ` (${p.propiedadTitulo})` : ""}
+                    {p.vencida && <span className="badge badge-red" style={{ marginLeft: "6px" }}>Vencido</span>}
+                  </li>
+                ))}
+              </ul>
+              {pendientes.length > 6 && <div style={{ fontSize: "0.8rem", marginTop: "4px" }}>y {pendientes.length - 6} más…</div>}
+            </div>
+          )}
           {visibles.length === 0 ? (
             <p style={{ textAlign: "center", padding: "20px", color: "var(--color-gris-texto)" }}>
               {consultas.length === 0 ? "Todavía no llegaron consultas. Aparecen acá cuando un cliente registrado toca \"Enviar consulta\" en una propiedad." : "No hay consultas con ese estado."}
@@ -118,7 +147,7 @@ function LeadsWeb({ onVerClientes }) {
               {visibles.map(c => {
                 const wa = numeroWhatsApp(c.telefono);
                 return (
-                  <div key={c.idConsulta} style={{ border: "1px solid var(--color-gris-borde)", borderLeft: `4px solid ${c.estado === "Nueva" ? "#E65100" : c.estado === "Contactada" ? "#2E7D32" : "#999"}`, borderRadius: "8px", padding: "15px", backgroundColor: "#fff" }}>
+                  <div key={c.idConsulta} style={{ border: "1px solid var(--color-gris-borde)", borderLeft: `4px solid ${COLOR_ESTADO[c.estado] || "#999"}`, borderRadius: "8px", padding: "15px", backgroundColor: "#fff" }}>
                     <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "10px" }}>
                       <div>
                         <strong style={{ fontSize: "1.05rem" }}>{c.nombre || "Sin nombre"}</strong>
@@ -145,9 +174,10 @@ function LeadsWeb({ onVerClientes }) {
                           <i className="fa-solid fa-comment-dots"></i> WhatsApp
                         </a>
                       )}
-                      {c.estado !== "Contactada" && <button type="button" className="btn btn-outline btn-sm" onClick={() => cambiarEstado(c, "Contactada")}><i className="fa-solid fa-check"></i> Marcar contactada</button>}
-                      {c.estado !== "Descartada" && <button type="button" className="btn btn-outline btn-sm" onClick={() => cambiarEstado(c, "Descartada")}><i className="fa-solid fa-ban"></i> Descartar</button>}
-                      {c.estado !== "Nueva" && <button type="button" className="btn btn-outline btn-sm" onClick={() => cambiarEstado(c, "Nueva")}><i className="fa-solid fa-rotate-left"></i> Volver a nueva</button>}
+                      <button type="button" className="btn btn-rojo btn-sm" onClick={() => setSiguiendo(c)}><i className="fa-solid fa-list-check"></i> Seguimiento</button>
+                      <select className="select-filtro" aria-label="Etapa de la consulta" value={c.estado} onChange={(e) => cambiarEstado(c, e.target.value)} style={{ maxWidth: "170px" }}>
+                        {ETAPAS.map(s => <option key={s} value={s}>{s}</option>)}
+                      </select>
                       <button type="button" className="btn btn-outline btn-sm" onClick={() => editarNota(c)}><i className="fa-regular fa-pen-to-square"></i> Nota</button>
                       <span style={{ marginLeft: "auto" }}>{botonConvertir(c.idUsuario)}</span>
                     </div>
@@ -204,6 +234,10 @@ function LeadsWeb({ onVerClientes }) {
             )}
           </div>
         </div>
+      )}
+
+      {siguiendo && (
+        <SeguimientoConsulta consulta={siguiendo} onCerrar={() => setSiguiendo(null)} onCambio={cargar} />
       )}
 
       {convirtiendo && (

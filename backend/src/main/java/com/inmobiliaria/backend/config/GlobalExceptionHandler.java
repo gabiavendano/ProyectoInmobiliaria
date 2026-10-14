@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -47,6 +48,16 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(Map.of("error", campo != null
             ? "El campo «" + campo + "» tiene un valor o un formato inválido (revisá fechas, números y opciones)."
             : "Los datos enviados no tienen un formato válido. Revisá fechas, números y opciones."));
+    }
+
+    /** Falló alguna regla declarada con @Valid (Bean Validation): se devuelve el mensaje de la primera. */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<Map<String, String>> datosInvalidos(MethodArgumentNotValidException e) {
+        String mensaje = e.getBindingResult().getFieldErrors().stream()
+            .map(f -> f.getDefaultMessage())
+            .filter(m -> m != null && !m.isBlank())
+            .findFirst().orElse("Los datos enviados no son válidos.");
+        return ResponseEntity.badRequest().body(Map.of("error", mensaje));
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)

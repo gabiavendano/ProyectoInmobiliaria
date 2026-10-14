@@ -3,6 +3,8 @@ import { getMovimientos, anularMovimiento } from "../../services/api";
 import { fmtMonto, mesActual } from "../../utils/finanzas";
 import { fmtFecha } from "../../utils/personas";
 import { normalizarMoneda } from "../../utils/monedas";
+import Paginador from "../common/Paginador";
+import { usePaginacion } from "../../utils/usePaginacion";
 
 const msgError = (e) => e?.response?.data?.error || e?.message || "Error inesperado";
 const COLOR = { Ingreso: "#2E7D32", Egreso: "#E65100", Transferencia: "#1565C0" };
@@ -25,6 +27,8 @@ export default function MovimientosTab({ version, onNuevo, onEditar }) {
     .filter((m) => (!f.mes || String(m.fecha).startsWith(f.mes)) && (!f.tipo || m.tipo === f.tipo) && (!f.estado || m.estado === f.estado)
       && (!f.texto || `${m.persona?.nombreCompleto || ""} ${m.propiedad?.titulo || ""} ${m.conceptoIngreso || ""} ${m.conceptoEgreso || ""} ${m.observaciones || ""}`.toLowerCase().includes(f.texto.toLowerCase())))
     .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || b.idMovimiento - a.idMovimiento), [movs, f]);
+
+  const pag = usePaginacion(lista, JSON.stringify(f));
 
   // Totales solo de lo efectivamente realizado (Completado)
   const totales = useMemo(() => {
@@ -76,7 +80,7 @@ export default function MovimientosTab({ version, onNuevo, onEditar }) {
           </thead>
           <tbody>
             {lista.length === 0 && <tr><td colSpan="8" style={{ ...celda, textAlign: "center" }}>No hay movimientos con este filtro.</td></tr>}
-            {lista.map((m) => (
+            {pag.items.map((m) => (
               <tr key={m.idMovimiento} style={{ borderBottom: "1px solid #eee", opacity: m.estado === "Anulado" ? 0.5 : 1, textDecoration: m.estado === "Anulado" ? "line-through" : "none" }}>
                 <td style={celda}>{fmtFecha(m.fecha)}</td>
                 <td style={{ ...celda, color: COLOR[m.tipo], fontWeight: "bold" }}>{m.tipo}</td>
@@ -96,6 +100,7 @@ export default function MovimientosTab({ version, onNuevo, onEditar }) {
           </tbody>
         </table>
       </div>
+      <Paginador {...pag} onCambiar={pag.setPagina} etiqueta="movimientos" />
     </div>
   );
 }

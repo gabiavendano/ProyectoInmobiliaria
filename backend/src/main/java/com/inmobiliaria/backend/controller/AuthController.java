@@ -6,6 +6,7 @@ import com.inmobiliaria.backend.repository.UsuarioAutenticacionRepository;
 import com.inmobiliaria.backend.security.JwtProvider;
 import com.inmobiliaria.backend.security.LimiteIntentos;
 import com.inmobiliaria.backend.security.SesionCookie;
+import com.inmobiliaria.backend.security.SesionesRevocadas;
 import jakarta.servlet.http.HttpServletRequest;
 import com.inmobiliaria.backend.service.FirebaseService;
 import com.inmobiliaria.backend.service.UsuarioAutenticacionService;
@@ -68,6 +69,7 @@ public class AuthController {
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private LimiteIntentos limite;
     @Autowired private SesionCookie sesionCookie;
+    @Autowired private SesionesRevocadas sesionesRevocadas;
 
     @Autowired(required = false)
     private FirebaseService firebaseService;
@@ -137,9 +139,19 @@ public class AuthController {
         return respuestaConToken(u);
     }
 
-    /** Cierra la sesión: borra la cookie (público, para poder limpiar también sesiones vencidas). */
+    /**
+     * Cierra la sesión: invalida el token en el servidor (si alguien lo copió, deja de servir) y borra la cookie.
+     * Es público para poder limpiar también sesiones vencidas.
+     */
     @PostMapping("/logout")
-    public ResponseEntity<?> logout() {
+    public ResponseEntity<?> logout(HttpServletRequest req) {
+        String header = req.getHeader("Authorization");
+        String token = header != null && header.startsWith("Bearer ") ? header.substring(7).trim() : SesionCookie.leer(req);
+        try {
+            sesionesRevocadas.revocar(token);
+        } catch (RuntimeException e) {
+            log.warn("No se pudo registrar el cierre de sesión en el servidor: {}", e.getMessage());   // igual se borra la cookie
+        }
         return ResponseEntity.ok()
             .header(HttpHeaders.SET_COOKIE, sesionCookie.borrar())
             .body(Map.of("ok", true));

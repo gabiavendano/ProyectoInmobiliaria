@@ -33,6 +33,7 @@ class CobranzaYMovimientosTest {
     @Mock private PersonaRepository personaRepo;
     @Mock private CargoServicioRepository cargoRepo;
     @Mock private ContratoRepository contratoRepo;
+    @Mock private ContadorNumeracionRepository contadorRepo;
     @InjectMocks private CobranzaService cobranza;
 
     @Mock private PropiedadRepository propiedadRepo;
@@ -85,9 +86,8 @@ class CobranzaYMovimientosTest {
 
     @Test
     void cobrar_genera_recibo_correlativo_e_ingreso() {
-        LiquidacionMensual existente = cobrada(1, "2026-08");
-        existente.setNumeroRecibo("0001-00000007");
-        when(liquidacionRepo.findAll()).thenReturn(List.of(existente));
+        ContadorNumeracion contador = new ContadorNumeracion(ContadorNumeracion.SERIE_RECIBO, 7);
+        when(contadorRepo.bloquear(ContadorNumeracion.SERIE_RECIBO)).thenReturn(Optional.of(contador));
         LiquidacionMensual nueva = cobrada(2, "2026-09");
         nueva.setMontoNetoARendir(new BigDecimal("90000.00"));
         nueva.setTotalAbonadoInquilino(new BigDecimal("100000.00"));
@@ -96,9 +96,40 @@ class CobranzaYMovimientosTest {
         LiquidacionMensual r = cobranza.registrarCobro(nueva);
 
         assertEquals("0001-00000008", r.getNumeroRecibo());
+        assertEquals(8, contador.getUltimo());   // el contador quedó actualizado en la misma transacción
+        verify(contadorRepo).save(contador);
         assertEquals(77, r.getIdMovimiento());
         verify(movimientoRepo).save(argThat(m -> "Ingreso".equals(m.getTipo()) && "Completado".equals(m.getEstado())
             && "Cobranza".equals(m.getOrigen()) && m.getMonto().compareTo(new BigDecimal("100000.00")) == 0));
+    }
+
+    @Test
+    void sin_contador_creado_se_siembra_con_el_mayor_recibo_ya_emitido() {
+        when(contadorRepo.bloquear(ContadorNumeracion.SERIE_RECIBO)).thenReturn(Optional.empty());
+        when(liquidacionRepo.maxNumeroRecibo()).thenReturn("0001-00000041");
+        LiquidacionMensual nueva = cobrada(2, "2026-09");
+        nueva.setTotalAbonadoInquilino(new BigDecimal("100000.00"));
+        when(contratoService.registrarLiquidacion(any())).thenReturn(nueva);
+
+        assertEquals("0001-00000042", cobranza.registrarCobro(nueva).getNumeroRecibo());
+    }
+
+    @Test
+    void dos_cobros_seguidos_reciben_numeros_distintos() {
+        ContadorNumeracion contador = new ContadorNumeracion(ContadorNumeracion.SERIE_RECIBO, 0);
+        when(contadorRepo.bloquear(ContadorNumeracion.SERIE_RECIBO)).thenReturn(Optional.of(contador));
+        LiquidacionMensual a = cobrada(2, "2026-09");
+        LiquidacionMensual b = cobrada(3, "2026-10");
+        a.setTotalAbonadoInquilino(new BigDecimal("100000.00"));
+        b.setTotalAbonadoInquilino(new BigDecimal("100000.00"));
+        when(contratoService.registrarLiquidacion(any())).thenAnswer(i -> i.getArgument(0));
+
+        String n1 = cobranza.registrarCobro(a).getNumeroRecibo();
+        String n2 = cobranza.registrarCobro(b).getNumeroRecibo();
+
+        assertNotEquals(n1, n2);
+        assertEquals("0001-00000001", n1);
+        assertEquals("0001-00000002", n2);
     }
 
     @Test
@@ -259,7 +290,7 @@ class CobranzaYMovimientosTest {
         LiquidacionMensual yaRendida = cobrada(2, "2026-09"); yaRendida.setIdRendicion(9);
         LiquidacionMensual anulada = cobrada(3, "2026-09"); anulada.setAnulada(true);
         LiquidacionMensual otroMes = cobrada(4, "2026-08");
-        when(liquidacionRepo.findAll()).thenReturn(List.of(ok, yaRendida, anulada, otroMes));
+        when(liquidacionRepo.findRendibles(any(), any(), any())).thenReturn(List.of(ok, yaRendida, anulada, otroMes));
         Map<String, Object> p = cobranza.previewRendicion(1, "2026-09", "ARS");
         assertEquals(1, p.get("cobros"));
         assertEquals(new BigDecimal("90000.00"), p.get("subtotal"));
@@ -270,7 +301,7 @@ class CobranzaYMovimientosTest {
         LiquidacionMensual l = cobrada(1, "2026-09");
         l.setMontoServicios(new BigDecimal("11500.00"));
         l.setServiciosDetalle("Luz 2026-09|3000\nAgua 2026-09|8500");
-        when(liquidacionRepo.findAll()).thenReturn(List.of(l));
+        when(liquidacionRepo.findRendibles(any(), any(), any())).thenReturn(List.of(l));
 
         Map<String, Object> con = cobranza.previewRendicion(1, "2026-09", "ARS", true);
         assertEquals(new BigDecimal("101500.00"), con.get("subtotal"));   // 90.000 neto + 11.500 de servicios
@@ -283,7 +314,7 @@ class CobranzaYMovimientosTest {
     @Test
     void generar_rendicion_descuenta_gastos_marca_cobros_y_programa_transferencia() {
         LiquidacionMensual l = cobrada(1, "2026-09");
-        when(liquidacionRepo.findAll()).thenReturn(List.of(l));
+        when(liquidacionRepo.findRendibles(any(), any(), any())).thenReturn(List.of(l));
         when(liquidacionRepo.findById(1)).thenReturn(Optional.of(l));
         Map<String, Object> data = new HashMap<>();
         data.put("idPropietario", 1);
@@ -302,11 +333,11 @@ class CobranzaYMovimientosTest {
 
     @Test
     void rendicion_sin_cobros_o_con_total_negativo_se_rechaza() {
-        when(liquidacionRepo.findAll()).thenReturn(List.of());
+        when(liquidacionRepo.findRendibles(any(), any(), any())).thenReturn(List.of());
         Map<String, Object> vacio = new HashMap<>(Map.of("idPropietario", 1, "mesAno", "2026-09"));
         assertThrows(IllegalStateException.class, () -> cobranza.generarRendicion(vacio));
 
-        when(liquidacionRepo.findAll()).thenReturn(List.of(cobrada(1, "2026-09")));
+        when(liquidacionRepo.findRendibles(any(), any(), any())).thenReturn(List.of(cobrada(1, "2026-09")));
         Map<String, Object> negativo = new HashMap<>(Map.of("idPropietario", 1, "mesAno", "2026-09",
             "gastos", List.of(Map.of("descripcion", "Obra", "monto", 999999))));
         assertThrows(IllegalArgumentException.class, () -> cobranza.generarRendicion(negativo));
@@ -320,7 +351,7 @@ class CobranzaYMovimientosTest {
         r.setIdRendicion(3);
         r.setEstado("Pendiente");
         when(rendicionRepo.findById(3)).thenReturn(Optional.of(r));
-        when(liquidacionRepo.findAll()).thenReturn(List.of(l));
+        when(liquidacionRepo.findByIdRendicion(3)).thenReturn(List.of(l));
         cobranza.anularRendicion(3, "Error");
         assertEquals("Anulada", r.getEstado());
         assertNull(l.getIdRendicion());

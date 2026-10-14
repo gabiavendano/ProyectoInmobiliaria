@@ -6,6 +6,8 @@ import ContratoForm from "./ContratoForm";
 import DocumentosContrato from "./DocumentosContrato";
 import { simboloMoneda } from "../../utils/monedas";
 import { avisar } from "../../utils/avisos";
+import Paginador from "../common/Paginador";
+import { usePaginacion } from "../../utils/usePaginacion";
 
 const BADGE_TIPO   = { "Compraventa": "badge-green", "Permuta": "badge-warning", "Locacion": "badge-blue" };
 const ETIQUETA_TIPO = { "Compraventa": "Venta", "Permuta": "Permuta", "Locacion": "Alquiler" };
@@ -199,6 +201,8 @@ function ContratoList() {
       .sort((a, b) => b.idOperacion - a.idOperacion);
   }, [contratos, busqueda, estado, tipo]);
 
+  const pag = usePaginacion(visibles, `${busqueda}|${estado}|${tipo}`);
+
   const vencimiento = (c) => {
     const fin = c.fechaFin;
     if (!fin || c.tipoContrato !== "Locacion") return <span>—</span>;
@@ -266,7 +270,7 @@ function ContratoList() {
                 <tr><th>ID / Tipo</th><th>Propiedad</th><th>Partes</th><th>Monto</th><th>Honorarios</th><th>Vence</th><th>Estado</th><th>Acciones</th></tr>
               </thead>
               <tbody>
-                {visibles.map(c => {
+                {pag.items.map(c => {
                   const abierto = expandido === c.idOperacion;
                   const editable = c.estadoContrato === "Borrador" || c.estadoContrato === "Vigente";
                   return (
@@ -333,6 +337,7 @@ function ContratoList() {
               </tbody>
             </table>
           )}
+          <Paginador {...pag} onCambiar={pag.setPagina} etiqueta="contratos" />
         </div>
       </div>
     </div>

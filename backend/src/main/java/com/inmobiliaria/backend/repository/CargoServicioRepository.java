@@ -8,4 +8,5 @@ import java.util.List;
 @Repository
 public interface CargoServicioRepository extends JpaRepository<CargoServicio, Integer> {
     List<CargoServicio> findByIdLiquidacion(Integer idLiquidacion);
+    List<CargoServicio> findByEstado(String estado);
 }

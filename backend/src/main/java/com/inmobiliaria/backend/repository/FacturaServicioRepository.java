@@ -44,4 +44,7 @@ public interface FacturaServicioRepository extends JpaRepository<FacturaServicio
         FacturaServicio.EstadoPago estado, LocalDate fecha);
 
     List<FacturaServicio> findAllByOrderByTipoServicioAscFechaVencimientoDesc();
+
+    /** Facturas de un tipo de servicio que tienen propiedad asignada. */
+    List<FacturaServicio> findByTipoServicioAndPropiedadIsNotNull(FacturaServicio.TipoServicio tipo);
 }

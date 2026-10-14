@@ -30,6 +30,7 @@ public class CobranzaService {
     @Autowired private PersonaRepository personaRepo;
     @Autowired private CargoServicioRepository cargoRepo;
     @Autowired private ContratoRepository contratoRepo;
+    @Autowired private ContadorNumeracionRepository contadorRepo;
 
     // ── Cobros ────────────────────────────────────────────────────────
 
@@ -38,7 +39,7 @@ public class CobranzaService {
     }
 
     @Transactional
-    public synchronized LiquidacionMensual registrarCobro(LiquidacionMensual liq) {
+    public LiquidacionMensual registrarCobro(LiquidacionMensual liq) {
         // Datos que nunca deben venir del cliente
         liq.setIdLiquidacion(null);
         liq.setIdMovimiento(null);
@@ -226,13 +227,25 @@ public class CobranzaService {
         return "Alquiler " + l.getMesAnoLiquidado();
     }
 
+    /**
+     * Próximo número de recibo (0001-00000023). Se toma de un contador en la base, bloqueado hasta el final de la
+     * transacción del cobro: dos cobros al mismo tiempo (incluso en dos copias del sistema) nunca reciben el mismo número,
+     * y si el cobro se deshace, el número vuelve a quedar libre.
+     */
     private String proximoRecibo() {
-        int max = 0;
-        for (LiquidacionMensual l : liquidacionRepo.findAll()) {
-            String n = l.getNumeroRecibo();
-            if (n != null && n.matches("\\d{4}-\\d{8}")) max = Math.max(max, Integer.parseInt(n.substring(5)));
-        }
-        return String.format("0001-%08d", max + 1);
+        ContadorNumeracion c = contadorRepo.bloquear(ContadorNumeracion.SERIE_RECIBO).orElseGet(this::crearContadorRecibos);
+        c.setUltimo(c.getUltimo() + 1);
+        contadorRepo.save(c);
+        return String.format("0001-%08d", c.getUltimo());
+    }
+
+    /** Solo si la migración V2 de Flyway no llegó a crear el contador (por ejemplo, en una base de pruebas): lo siembra con el mayor recibo ya emitido. */
+    private ContadorNumeracion crearContadorRecibos() {
+        String max = liquidacionRepo.maxNumeroRecibo();
+        int ultimo = max != null && max.matches("\\d{4}-\\d{8}") ? Integer.parseInt(max.substring(5)) : 0;
+        ContadorNumeracion nuevo = new ContadorNumeracion(ContadorNumeracion.SERIE_RECIBO, ultimo);
+        contadorRepo.saveAndFlush(nuevo);
+        return nuevo;
     }
 
     @Transactional
@@ -297,7 +310,8 @@ public class CobranzaService {
             throw new IllegalArgumentException("El mes debe tener formato AAAA-MM (ej: 2026-09).");
         String mon = Monedas.normalizar(moneda);
         List<LiquidacionMensual> liqs = new ArrayList<>();
-        for (LiquidacionMensual l : liquidacionRepo.findAll()) if (rendible(l, idPropietario, mesAno, mon)) liqs.add(l);
+        // La base ya filtra por propietario, mes y moneda; rendible() queda como segunda verificación.
+        for (LiquidacionMensual l : liquidacionRepo.findRendibles(idPropietario, mesAno, mon)) if (rendible(l, idPropietario, mesAno, mon)) liqs.add(l);
         liqs.sort(Comparator.comparing(LiquidacionMensual::getIdLiquidacion));
 
         List<RendicionPropietario.LineaRendicion> lineas = new ArrayList<>();
@@ -448,12 +462,10 @@ public class CobranzaService {
         if (motivo == null || motivo.isBlank()) throw new IllegalArgumentException("Indicá el motivo de la anulación.");
         r.setEstado("Anulada");
         r.setAnuladaPor(UsuarioActual.nombre());
-        for (LiquidacionMensual l : liquidacionRepo.findAll()) {
-            if (r.getIdRendicion().equals(l.getIdRendicion())) {
-                l.setIdRendicion(null);
-                l.setEstadoRendicion(LiquidacionMensual.EstadoRendicion.CobradoInquilino);
-                liquidacionRepo.save(l);
-            }
+        for (LiquidacionMensual l : liquidacionRepo.findByIdRendicion(r.getIdRendicion())) {
+            l.setIdRendicion(null);
+            l.setEstadoRendicion(LiquidacionMensual.EstadoRendicion.CobradoInquilino);
+            liquidacionRepo.save(l);
         }
         if (r.getIdMovimiento() != null) {
             movimientoRepo.findById(r.getIdMovimiento()).ifPresent(m -> {

@@ -11,6 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -34,6 +35,7 @@ import java.util.stream.Collectors;
  * Es seguro correrla muchas veces. Si algo falla no detiene el arranque.
  */
 @Component
+@Profile("!prod")   // en producción el esquema lo maneja Flyway (db/migration); esto es solo para desarrollo con ddl-auto=update
 @Order(2)
 public class MigracionEnums implements CommandLineRunner {
 

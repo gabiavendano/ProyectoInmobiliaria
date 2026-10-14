@@ -7,6 +7,8 @@ import { pdfRecibo } from "../../utils/pdfFinanzas";
 import PdfModal from "./PdfModal";
 import CalcularAjuste from "./CalcularAjuste";
 import { monedaDeContrato } from "../../utils/monedas";
+import Paginador from "../common/Paginador";
+import { usePaginacion } from "../../utils/usePaginacion";
 
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const MEDIOS = ["Transferencia Bancaria", "Efectivo (Caja)", "Cheque", "Mercado Pago"];
@@ -174,6 +176,7 @@ export default function CobranzaTab({ onCambio }) {
   };
 
   const lista = cobros.filter((l) => verTodos || l.mesAnoLiquidado === mes).sort((a, b) => b.idLiquidacion - a.idLiquidacion);
+  const pag = usePaginacion(lista, `${verTodos}|${mes}`);
   const th = { padding: "10px", textAlign: "left" };
 
   return (
@@ -327,7 +330,7 @@ export default function CobranzaTab({ onCambio }) {
           <thead><tr><th style={th}>Recibo</th><th style={th}>Concepto</th><th style={th}>Propiedad</th><th style={th}>Cobrado</th><th style={th}>Mora</th><th style={th}>Servicios</th><th style={th}>Honorarios</th><th style={th}>Neto propietario</th><th style={th}>Rendición</th><th style={th}>Registró</th><th style={th}></th></tr></thead>
           <tbody>
             {lista.length === 0 && <tr><td colSpan="11" style={{ ...th, textAlign: "center" }}>Todavía no hay cobros registrados.</td></tr>}
-            {lista.map((l) => (
+            {pag.items.map((l) => (
               <tr key={l.idLiquidacion} style={{ borderBottom: "1px solid #eee", opacity: l.anulada ? 0.5 : 1, textDecoration: l.anulada ? "line-through" : "none" }}>
                 <td style={th}>{l.numeroRecibo || "—"}</td><td style={th}>{etiquetaCobro(l)}</td><td style={th}>{l.contrato?.propiedad?.titulo}</td>
                 <td style={th}>{fmtMonto(l.totalAbonadoInquilino, l.moneda)}</td>
@@ -346,6 +349,7 @@ export default function CobranzaTab({ onCambio }) {
           </tbody>
         </table>
       </div>
+      <Paginador {...pag} onCambiar={pag.setPagina} etiqueta="cobros" />
       {pdf && <PdfModal doc={pdf.doc} titulo={pdf.titulo} archivo={pdf.archivo} onCerrar={() => !guardando && setPdf(null)}
         confirmar={pdf.preview ? { texto: "Confirmar cobro y guardar PDF", onClick: confirmar, ocupado: guardando, aviso: pdf.error || "Al confirmar se registra el cobro, se asigna el N° de recibo y se descarga el PDF definitivo." } : undefined} />}
     </div>

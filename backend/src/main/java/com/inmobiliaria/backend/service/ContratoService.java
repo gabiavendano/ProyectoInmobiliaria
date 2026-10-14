@@ -11,6 +11,8 @@ import java.math.RoundingMode;
 import java.util.List;
 import java.util.Optional;
 
+import static com.inmobiliaria.backend.service.ValidacionContrato.noNegativo;
+
 @Service
 public class ContratoService {
 
@@ -49,29 +51,9 @@ public class ContratoService {
         return c.getTipoContrato() == ContratoOperacion.TipoContrato.Locacion && c.getTempCheckIn() != null;
     }
 
-    /** Ningún texto puede superar el largo de su columna: se avisa cuál es, en vez de fallar al guardar. */
-    private static void validarLargosDeTexto(ContratoOperacion c) {
-        for (java.lang.reflect.Field f : ContratoOperacion.class.getDeclaredFields()) {
-            if (f.getType() != String.class || java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
-            jakarta.persistence.Column col = f.getAnnotation(jakarta.persistence.Column.class);
-            if (col == null || !col.columnDefinition().isEmpty()) continue;   // los TEXT no tienen tope
-            try {
-                f.setAccessible(true);
-                Object v = f.get(c);
-                if (v instanceof String t && t.length() > col.length())
-                    throw new IllegalArgumentException("El campo «" + com.inmobiliaria.backend.config.MensajesBaseDatos.legible(col.name())
-                        + "» es demasiado largo (máximo " + col.length() + " caracteres; tiene " + t.length() + ").");
-            } catch (IllegalAccessException ignored) { }
-        }
-    }
-
-    private static void noNegativo(BigDecimal v, String campo) {
-        if (v != null && v.signum() < 0) throw new IllegalArgumentException("El campo \"" + campo + "\" no puede ser negativo.");
-    }
-
     /** Reglas de datos que no dependen de otras tablas (fechas, montos, ajuste). */
     private void validarCondiciones(ContratoOperacion c) {
-        validarLargosDeTexto(c);
+        ValidacionContrato.validarLargosDeTexto(c);
         sincronizarAlquilerAnual(c);
         validarGarantes(c);
         if (c.getFechaInicio() == null) throw new IllegalArgumentException("La fecha de inicio es obligatoria.");
@@ -90,7 +72,7 @@ public class ContratoService {
         noNegativo(c.getHonMontoTotal(), "honorarios totales");
         noNegativo(c.getHonParteAMonto(), "honorarios del vendedor / locador");
         noNegativo(c.getHonParteBMonto(), "honorarios del comprador / locatario");
-        validarHonorarios(c);
+        ValidacionHonorarios.validar(c);
         if (c.getInterestMoraDiario() != null
                 && (c.getInterestMoraDiario().signum() < 0 || c.getInterestMoraDiario().compareTo(BigDecimal.ONE) > 0))
             throw new IllegalArgumentException("El interés diario por mora debe estar entre 0 y 1 (0.0005 = 0,05 % por día).");
@@ -125,7 +107,7 @@ public class ContratoService {
      * Acá se dejan siempre iguales, para que la lista, el cálculo de honorarios y las liquidaciones lean lo mismo.
      */
     private void sincronizarAlquilerAnual(ContratoOperacion c) {
-        if (esTemporario(c)) { sincronizarTemporario(c); return; }
+        if (esTemporario(c)) { ValidacionTemporario.sincronizar(c); return; }
         if (c.getTipoContrato() != ContratoOperacion.TipoContrato.Locacion) return;
         if (c.getAlqCanonMonto() != null) c.setMontoTotalOperacion(c.getAlqCanonMonto()); else c.setAlqCanonMonto(c.getMontoTotalOperacion());
         if (c.getAlqCanonMoneda() != null) c.setMonedaOperacion(c.getAlqCanonMoneda()); else c.setAlqCanonMoneda(c.getMonedaOperacion());
@@ -137,50 +119,6 @@ public class ContratoService {
         if (c.getAlqPorcentajeAdministracion() == null) c.setAlqPorcentajeAdministracion(new BigDecimal("10.00"));
         if (c.getAlqPorcentajeAdministracion().signum() < 0 || c.getAlqPorcentajeAdministracion().compareTo(new BigDecimal("100")) > 0)
             throw new IllegalArgumentException("Los honorarios de administración deben estar entre 0 y 100 %.");
-    }
-
-    /** Alquiler temporario: precio total, moneda y fechas siempre coinciden con los campos generales; controles de huéspedes, seña y depósito. */
-    private void sincronizarTemporario(ContratoOperacion c) {
-        if (c.getTempCheckOut() != null) c.setFechaFin(c.getTempCheckOut());
-        if (c.getTempCheckIn() != null) c.setFechaInicio(c.getTempCheckIn());
-        // Precio total: el que se cargó; si falta, noches × precio por noche
-        if (c.getTempPrecioTotal() == null && c.getTempPrecioNoche() != null && c.getTempCheckOut() != null
-                && c.getTempCheckOut().isAfter(c.getTempCheckIn())) {
-            long noches = java.time.temporal.ChronoUnit.DAYS.between(c.getTempCheckIn(), c.getTempCheckOut());
-            c.setTempPrecioTotal(c.getTempPrecioNoche().multiply(java.math.BigDecimal.valueOf(noches)).setScale(2, RoundingMode.HALF_UP));
-        }
-        if (c.getTempPrecioTotal() != null) c.setMontoTotalOperacion(c.getTempPrecioTotal());
-        if (c.getTempMoneda() != null) c.setMonedaOperacion(c.getTempMoneda());
-        if (c.getTempHuespedes() == null || c.getTempHuespedes() < 1 || c.getTempHuespedes() > 100)
-            throw new IllegalArgumentException("La cantidad de huéspedes debe estar entre 1 y 100.");
-        // Seña / reserva: se carga como porcentaje (0 a 100) del precio total y el monto se calcula solo.
-        if (c.getTempSeniaPorcentaje() != null) {
-            BigDecimal pct = c.getTempSeniaPorcentaje();
-            if (pct.signum() < 0 || pct.compareTo(new BigDecimal("100")) > 0)
-                throw new IllegalArgumentException("La seña debe estar entre 0 y 100 % del precio total de la estadía.");
-            if (c.getTempPrecioTotal() != null)
-                c.setTempSenia(c.getTempPrecioTotal().multiply(pct).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP));
-        } else if (c.getTempSenia() != null && c.getTempPrecioTotal() != null && c.getTempPrecioTotal().signum() > 0) {
-            // Operaciones cargadas antes con la seña en dinero: se deriva el porcentaje
-            c.setTempSeniaPorcentaje(c.getTempSenia().multiply(new BigDecimal("100"))
-                .divide(c.getTempPrecioTotal(), 2, RoundingMode.HALF_UP));
-        }
-        noNegativo(c.getTempSenia(), "seña");
-        noNegativo(c.getTempDeposito(), "depósito");
-        if (c.getTempSenia() != null && c.getTempPrecioTotal() != null && c.getTempSenia().compareTo(c.getTempPrecioTotal()) > 0)
-            throw new IllegalArgumentException("La seña no puede ser mayor al precio total de la estadía.");
-        // Registro de cobros: fechas reales (no futuras) y en orden lógico
-        java.time.LocalDate hoy = java.time.LocalDate.now();
-        java.time.LocalDate fs = c.getTempSeniaCobradaFecha(), fl = c.getTempSaldoCobradoFecha();
-        if (fs != null) {
-            if (c.getTempSenia() == null || c.getTempSenia().signum() <= 0)
-                throw new IllegalArgumentException("No hay seña pactada: cargá primero el porcentaje para poder registrar su cobro.");
-            if (fs.isAfter(hoy)) throw new IllegalArgumentException("La fecha de cobro de la seña no puede ser futura.");
-        }
-        if (fl != null) {
-            if (fl.isAfter(hoy)) throw new IllegalArgumentException("La fecha de cobro del saldo no puede ser futura.");
-            if (fs != null && fl.isBefore(fs)) throw new IllegalArgumentException("El saldo no puede cobrarse antes que la seña.");
-        }
     }
 
     /**
@@ -228,77 +166,6 @@ public class ContratoService {
             if (g.equals(propietario)) throw new IllegalStateException("El propietario no puede ser garante del alquiler.");
             auditoria.validarNoInhibido(g);
         }
-    }
-
-    private static final java.util.Set<String> ESTADOS_HON = java.util.Set.of(
-        "Pendiente", "Pactado", "Facturado", "Parcialmente abonado", "Abonado", "Anulado");
-    private static final java.util.Set<String> FORMAS_PAGO_HON = java.util.Set.of("Efectivo", "Transferencia", "Cheque", "A convenir");
-    private static final BigDecimal CIEN = new BigDecimal("100");
-
-    private static void porcentaje(BigDecimal v, String campo) {
-        if (v != null && (v.signum() < 0 || v.compareTo(CIEN) > 0))
-            throw new IllegalArgumentException("El porcentaje de " + campo + " debe estar entre 0 y 100.");
-    }
-
-    private static BigDecimal cero(BigDecimal v) { return v == null ? BigDecimal.ZERO : v; }
-
-    /**
-     * Honorarios de una parte: controla que el estado sea coherente con los montos y devuelve lo que cuenta
-     * para el total (una parte anulada no suma).
-     */
-    private BigDecimal validarParteHonorarios(String parte, BigDecimal monto, BigDecimal cobrado, String estado, String forma,
-                                              String comprobante, java.time.LocalDate fechaCobro) {
-        if (estado != null && !ESTADOS_HON.contains(estado)) throw new IllegalArgumentException("Estado de honorarios inválido (" + parte + ").");
-        if (forma != null && !FORMAS_PAGO_HON.contains(forma)) throw new IllegalArgumentException("Forma de pago de honorarios inválida (" + parte + ").");
-        String est = estado == null ? "Pendiente" : estado;
-        if ("Anulado".equals(est)) return BigDecimal.ZERO;
-        BigDecimal m = cero(monto);
-        BigDecimal c = cero(cobrado);
-        if (c.compareTo(m) > 0)
-            throw new IllegalArgumentException("Honorarios " + parte + ": lo cobrado no puede superar el monto pactado.");
-        switch (est) {
-            case "Facturado" -> {
-                if (m.signum() <= 0) throw new IllegalArgumentException("Honorarios " + parte + ": no se puede marcar Facturado sin un monto.");
-                if (comprobante == null || comprobante.isBlank())
-                    throw new IllegalArgumentException("Honorarios " + parte + ": indicá el N° de comprobante de la factura.");
-            }
-            case "Parcialmente abonado" -> {
-                if (c.signum() <= 0 || c.compareTo(m) >= 0)
-                    throw new IllegalArgumentException("Honorarios " + parte + ": \"Parcialmente abonado\" necesita un monto cobrado mayor a cero y menor al total.");
-            }
-            case "Abonado" -> {
-                if (m.signum() <= 0) throw new IllegalArgumentException("Honorarios " + parte + ": no se puede marcar Abonado sin un monto.");
-                if (c.compareTo(m) != 0)
-                    throw new IllegalArgumentException("Honorarios " + parte + ": \"Abonado\" exige que lo cobrado sea igual al monto total.");
-            }
-            default -> { /* Pendiente / Pactado: puede no haber cobrado nada o algo a cuenta */ }
-        }
-        return m;
-    }
-
-    /** Coherencia de todos los honorarios; el total lo calcula el servidor (suma de las partes no anuladas). */
-    private void validarHonorarios(ContratoOperacion c) {
-        porcentaje(c.getHonParteAPorcentaje(), "la parte vendedora / locadora");
-        porcentaje(c.getHonParteBPorcentaje(), "la parte compradora / locataria");
-        porcentaje(c.getHonColegaPorcentaje(), "la inmobiliaria colega");
-        noNegativo(c.getHonBaseCalculo(), "base de cálculo de honorarios");
-        noNegativo(c.getHonParteACobrado(), "honorarios cobrados (vendedor / locador)");
-        noNegativo(c.getHonParteBCobrado(), "honorarios cobrados (comprador / locatario)");
-        for (String[] t : new String[][]{{c.getHonParteAComprobante(), "comprobante del vendedor / locador"}, {c.getHonParteBComprobante(), "comprobante del comprador / locatario"}})
-            if (t[0] != null && t[0].length() > 50) throw new IllegalArgumentException("El " + t[1] + " es demasiado largo (máximo 50 caracteres).");
-        if (c.getHonEscala() != null && c.getHonEscala().length() > 200) c.setHonEscala(c.getHonEscala().substring(0, 200));
-
-        // "Abonado" sin indicar lo cobrado = se cobró todo (contratos cargados antes de existir este campo)
-        if ("Abonado".equals(c.getHonParteAEstado()) && c.getHonParteACobrado() == null && c.getHonParteAMonto() != null) c.setHonParteACobrado(c.getHonParteAMonto());
-        if ("Abonado".equals(c.getHonParteBEstado()) && c.getHonParteBCobrado() == null && c.getHonParteBMonto() != null) c.setHonParteBCobrado(c.getHonParteBMonto());
-
-        BigDecimal a = validarParteHonorarios("del vendedor / locador", c.getHonParteAMonto(), c.getHonParteACobrado(),
-            c.getHonParteAEstado(), c.getHonParteAFormaPago(), c.getHonParteAComprobante(), c.getHonParteAFechaCobro());
-        BigDecimal b = validarParteHonorarios("del comprador / locatario", c.getHonParteBMonto(), c.getHonParteBCobrado(),
-            c.getHonParteBEstado(), c.getHonParteBFormaPago(), c.getHonParteBComprobante(), c.getHonParteBFechaCobro());
-        if (c.getHonParteAMonto() != null || c.getHonParteBMonto() != null || c.getHonMontoTotal() != null)
-            c.setHonMontoTotal(a.add(b).setScale(2, RoundingMode.HALF_UP));
-        if (!Boolean.TRUE.equals(c.getEsCoCorretaje())) c.setHonColegaPorcentaje(null);
     }
 
     /** Permuta: qué entrega cada parte, diferencia en efectivo coherente y, si entrega una propiedad cargada, que sea de la Parte B. */
@@ -540,9 +407,9 @@ public class ContratoService {
     public int finalizarTemporariosVencidos() {
         java.time.LocalDate hoy = java.time.LocalDate.now();
         int n = 0;
-        for (ContratoOperacion c : contratoRepo.findAll()) {
-            if (c.getEstadoContrato() == ContratoOperacion.EstadoContrato.Vigente && esTemporario(c)
-                    && c.getFechaFin() != null && c.getFechaFin().isBefore(hoy)) {
+        for (ContratoOperacion c : contratoRepo.findByEstadoContratoAndTempCheckInIsNotNullAndFechaFinBefore(
+                ContratoOperacion.EstadoContrato.Vigente, hoy)) {
+            if (esTemporario(c)) {
                 finalizarYLiberar(c);
                 n++;
             }

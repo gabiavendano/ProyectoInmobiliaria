@@ -3,6 +3,8 @@ import { getPersonas, deletePersona } from "../../services/api";
 import { esUsuarioWeb } from "../../utils/personas";
 import PersonaForm from "./PersonaForm";
 import { avisar } from "../../utils/avisos";
+import Paginador from "../common/Paginador";
+import { usePaginacion } from "../../utils/usePaginacion";
 
 const BADGE_ROL = {
   Propietario: "badge-blue",
@@ -68,6 +70,7 @@ function PersonaList() {
     });
   }, [personas, busqueda, rol, verWeb]);
 
+  const pag = usePaginacion(visibles, `${busqueda}|${rol}|${verWeb}`);
   const totalReales = personas.length - cantWeb;
 
   return (
@@ -126,7 +129,7 @@ function PersonaList() {
                 </tr>
               </thead>
               <tbody>
-                {visibles.map(p => {
+                {pag.items.map(p => {
                   const web = esUsuarioWeb(p);
                   const relaciones = (p.relaciones || []).filter(r => r !== p.rolPrincipal);
                   return (
@@ -175,6 +178,7 @@ function PersonaList() {
               </tbody>
             </table>
           )}
+          <Paginador {...pag} onCambiar={pag.setPagina} etiqueta="personas" />
         </div>
       </div>
     </div>

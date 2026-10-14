@@ -1,9 +1,10 @@
 package com.inmobiliaria.backend.controller;
 
 import com.inmobiliaria.backend.config.Errores;
-import com.inmobiliaria.backend.model.ContratoOperacion;
+import com.inmobiliaria.backend.dto.CobroRequest;
 import com.inmobiliaria.backend.model.LiquidacionMensual;
 import com.inmobiliaria.backend.service.CobranzaService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -22,11 +23,9 @@ public class CobranzaController {
     public List<LiquidacionMensual> liquidaciones() { return service.listarLiquidaciones(); }
 
     @PostMapping("/contratos/{id}/cobro")
-    public ResponseEntity<?> cobrar(@PathVariable Integer id, @RequestBody LiquidacionMensual liq) {
+    public ResponseEntity<?> cobrar(@PathVariable Integer id, @Valid @RequestBody CobroRequest cobro) {
         try {
-            if (liq.getContrato() == null) liq.setContrato(new ContratoOperacion());
-            liq.getContrato().setIdOperacion(id);
-            return ResponseEntity.ok(service.registrarCobro(liq));
+            return ResponseEntity.ok(service.registrarCobro(cobro.aLiquidacion(id)));
         } catch (Exception e) { return error(e); }
     }
 

@@ -46,9 +46,7 @@ public class FacturaServicioService {
 
     public List<FacturaServicio> filtrarPorServicio(String servicio) {
         FacturaServicio.TipoServicio tipo = FacturaServicio.TipoServicio.valueOf(servicio);
-        return repo.findAll().stream()
-            .filter(factura -> factura.getTipoServicio() == tipo && factura.getPropiedad() != null)
-            .collect(Collectors.toList());
+        return repo.findByTipoServicioAndPropiedadIsNotNull(tipo);
     }
 
     public List<FacturaServicio> buscarPorTexto(String texto) {

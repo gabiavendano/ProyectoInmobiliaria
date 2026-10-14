@@ -40,11 +40,17 @@ export function guardarAccesibilidad(o) {
   try { localStorage.setItem(CLAVE, JSON.stringify(o)); } catch { /* sin almacenamiento: queda solo en esta sesión */ }
 }
 
+// El mapa público tiene su propio tema oscuro (colores propios + mapa oscuro). Mientras está en pantalla pone esta
+// clase en <html> y el filtro de inversión de colores NO se aplica: si no, los dos modos oscuros se encimarían
+// y los colores se invertirían dos veces.
+export const CLASE_TEMA_PROPIO = 'a11y-tema-propio';
+const EVENTO_OSCURO = 'a11y-oscuro-cambio';
+
 /** Aplica las opciones a la página (tamaño de letra y clases que activan los estilos de index.css). */
 export function aplicarAccesibilidad(o) {
   const r = document.documentElement;
   r.style.fontSize = o.tamano === 100 ? '' : `${o.tamano}%`;
-  r.classList.toggle('a11y-oscuro', !!o.oscuro);
+  r.classList.toggle('a11y-oscuro', !!o.oscuro && !r.classList.contains(CLASE_TEMA_PROPIO));
   r.classList.toggle('a11y-contraste', !!o.contraste);
   r.classList.toggle('a11y-sin-animaciones', !!o.sinAnimaciones);
   r.classList.toggle('a11y-espaciado', !!o.espaciado);
@@ -64,4 +70,36 @@ export function comoBoton(accion, extra = {}) {
     },
     ...extra,
   };
+}
+
+/**
+ * Enciende o apaga el modo oscuro: lo guarda, lo aplica y avisa a los componentes que lo muestran.
+ * Es la ÚNICA forma de cambiarlo (el panel de accesibilidad y el botón luna/sol del mapa usan el mismo estado).
+ */
+export function cambiarOscuro(valor) {
+  const nuevas = { ...leerAccesibilidad(), oscuro: !!valor };
+  guardarAccesibilidad(nuevas);
+  aplicarAccesibilidad(nuevas);
+  window.dispatchEvent(new CustomEvent(EVENTO_OSCURO, { detail: nuevas.oscuro }));
+  return nuevas.oscuro;
+}
+
+/** Quién escucha los cambios de modo oscuro (lo usa el hook useModoOscuro). Devuelve la función para dejar de escuchar. */
+export function alCambiarOscuro(fn) {
+  const oyente = (e) => fn(typeof e.detail === 'boolean' ? e.detail : leerAccesibilidad().oscuro);
+  window.addEventListener(EVENTO_OSCURO, oyente);
+  return () => window.removeEventListener(EVENTO_OSCURO, oyente);
+}
+
+/**
+ * Antes el mapa público guardaba su modo oscuro aparte ("delcastillo_dark_mode"). Se pasa al estado único y se
+ * borra la clave vieja. Si alguno de los dos estaba oscuro, queda oscuro.
+ */
+export function migrarModoOscuroAntiguo() {
+  try {
+    const vieja = localStorage.getItem('delcastillo_dark_mode');
+    if (vieja === null) return;
+    localStorage.removeItem('delcastillo_dark_mode');
+    if (vieja === 'true' && !leerAccesibilidad().oscuro) guardarAccesibilidad({ ...leerAccesibilidad(), oscuro: true });
+  } catch { /* sin almacenamiento: nada que migrar */ }
 }

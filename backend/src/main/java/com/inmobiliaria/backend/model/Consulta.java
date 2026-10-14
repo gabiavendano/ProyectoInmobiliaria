@@ -19,6 +19,11 @@ import java.time.LocalDateTime;
 @Table(name = "Consultas")
 public class Consulta {
 
+    /** Etapas de una consulta, en orden: de recién llegada a cerrada (Ganada o Descartada). */
+    public static final java.util.List<String> ESTADOS_EN_ORDEN = java.util.List.of(
+        "Nueva", "Contactada", "Visita agendada", "En negociación", "Ganada", "Descartada");
+    public static final java.util.Set<String> ESTADOS = java.util.Set.copyOf(ESTADOS_EN_ORDEN);
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id_consulta")
@@ -51,8 +56,8 @@ public class Consulta {
     @Column(name = "fecha", nullable = false)
     private LocalDateTime fecha = LocalDateTime.now();
 
-    // Nueva | Contactada | Descartada
-    @Column(name = "estado", length = 20, nullable = false)
+    // Nueva | Contactada | Visita agendada | En negociación | Ganada | Descartada (ver ESTADOS_EN_ORDEN)
+    @Column(name = "estado", length = 30, nullable = false)
     private String estado = "Nueva";
 
     @Column(name = "nota_agente", length = 500)

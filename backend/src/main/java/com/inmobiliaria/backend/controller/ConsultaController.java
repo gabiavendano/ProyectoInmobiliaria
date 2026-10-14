@@ -1,10 +1,12 @@
 package com.inmobiliaria.backend.controller;
 
+import com.inmobiliaria.backend.dto.ConsultaRequest;
 import com.inmobiliaria.backend.model.Consulta;
 import com.inmobiliaria.backend.model.Propiedad;
 import com.inmobiliaria.backend.model.UsuarioAutenticacion;
 import com.inmobiliaria.backend.repository.ConsultaRepository;
 import com.inmobiliaria.backend.repository.PropiedadRepository;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -31,11 +33,12 @@ import java.util.regex.Pattern;
 public class ConsultaController {
 
     private static final Pattern TEL_OK = Pattern.compile("^[0-9+()\\-\\s.]{0,30}$");
-    private static final Set<String> ESTADOS = Set.of("Nueva", "Contactada", "Descartada");
+    private static final Set<String> ESTADOS = Consulta.ESTADOS;
     private static final int MAX_POR_DIA = 10;
 
     @Autowired private ConsultaRepository consultaRepo;
     @Autowired private PropiedadRepository propiedadRepo;
+    @Autowired private com.inmobiliaria.backend.service.SeguimientoConsultaService seguimiento;
 
     private UsuarioAutenticacion usuarioActual() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
@@ -71,20 +74,13 @@ public class ConsultaController {
 
     // ── Cliente: enviar una consulta ──────────────────────────────────────
     @PostMapping
-    public ResponseEntity<?> crear(@RequestBody Map<String, Object> data) {
+    public ResponseEntity<?> crear(@Valid @RequestBody ConsultaRequest data) {
         UsuarioAutenticacion u = usuarioActual();
         if (u == null) return error(401, "No autenticado");
 
-        String mensaje = texto(data.get("mensaje"));
-        if (mensaje == null || mensaje.isEmpty()) return error(400, "Escribí tu consulta");
-        if (mensaje.length() > 1000) return error(400, "La consulta es demasiado larga (máximo 1000 caracteres)");
-
-        String horario = texto(data.get("horarioPreferido"));
-        if (horario != null && horario.length() > 100) return error(400, "El horario es demasiado largo (máximo 100 caracteres)");
-        if (horario != null && horario.isEmpty()) horario = null;
-
-        String telefono = texto(data.get("telefono"));
-        if (telefono == null || telefono.isEmpty()) telefono = u.getTelefono();
+        String mensaje = data.mensaje();
+        String horario = data.horarioPreferido();
+        String telefono = data.telefono() != null ? data.telefono() : u.getTelefono();
         if (telefono != null && !TEL_OK.matcher(telefono).matches()) return error(400, "El teléfono solo puede tener números, espacios y + ( ) - .");
 
         // Freno básico contra spam: máximo 10 consultas por usuario cada 24 horas
@@ -93,8 +89,8 @@ public class ConsultaController {
         }
 
         Propiedad prop = null;
-        if (data.get("idPropiedad") instanceof Number) {
-            prop = propiedadRepo.findById(((Number) data.get("idPropiedad")).intValue()).orElse(null);
+        if (data.idPropiedad() != null) {
+            prop = propiedadRepo.findById(data.idPropiedad()).orElse(null);
         }
 
         String nombre = u.getNombreCompleto();
@@ -136,8 +132,10 @@ public class ConsultaController {
         return consultaRepo.findById(id).<ResponseEntity<?>>map(c -> {
             String estado = texto(data.get("estado"));
             if (estado != null) {
-                if (!ESTADOS.contains(estado)) return error(400, "Estado inválido");
+                if (!ESTADOS.contains(estado)) return error(400, "Estado inválido. Opciones: " + String.join(", ", Consulta.ESTADOS_EN_ORDEN));
+                String anterior = c.getEstado();
                 c.setEstado(estado);
+                seguimiento.registrarCambioEstado(c.getIdConsulta(), anterior, estado);
             }
             if (data.containsKey("notaAgente")) {
                 String nota = texto(data.get("notaAgente"));

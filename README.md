@@ -4,7 +4,7 @@ Aplicación full-stack para gestión inmobiliaria: clientes, propiedades, contra
 (venta, permuta, alquiler anual y temporario), liquidaciones con mora, finanzas y
 rendiciones a propietarios, más un mapa público de propiedades con favoritos.
 
-- **Backend:** Java 21 · Spring Boot 4 · Spring Security (JWT) · JPA · PostgreSQL
+- **Backend:** Java 25 · Spring Boot 4 · Spring Security (JWT) · JPA · PostgreSQL
 - **Frontend:** React 19 · Vite · Bootstrap · Leaflet
 
 ## Puesta en marcha
@@ -25,7 +25,7 @@ jwt.secret=una_cadena_aleatoria_de_48_caracteres_o_mas   # openssl rand -base64 
 
 En producción se usan variables de entorno en lugar de ese archivo:
 `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, `CORS_ALLOWED_ORIGINS`,
-`SEED_ENABLED=false`, `ADMIN_INITIAL_PASSWORD`.
+`SPRING_PROFILES_ACTIVE=prod`, `ADMIN_INITIAL_PASSWORD`.
 
 ### 3. Backend
 ```bash
@@ -82,9 +82,40 @@ npm run dev                    # http://localhost:5173
 - Liquidación mensual: `mora = días de atraso × interés diario × canon base`; la comisión se calcula sobre el canon
   (se divide a la mitad si hay co-corretaje). Sin fecha de pago real no hay mora. No se puede liquidar dos veces el mismo mes.
 
+## Base de datos y migraciones (Flyway)
+
+- Los cambios de esquema que Hibernate no resuelve solo (contador de recibos, índices, tablas nuevas, columnas más largas)
+  viven en `backend/src/main/resources/db/migration/V<n>__descripcion.sql` y se aplican en orden al arrancar.
+  Nunca se edita una migración ya aplicada: se agrega una nueva (`V4__...`).
+- **Desarrollo** (perfil `local`, el de por defecto): `ddl-auto=update` sigue creando las tablas nuevas y, además, corren las
+  clases `Migracion*` de `config/` que corrigen restricciones viejas. Una base que ya existía se toma como versión 1 de Flyway
+  (`baseline-on-migrate`) y sigue desde la V2.
+- **Producción** (`SPRING_PROFILES_ACTIVE=prod`): `ddl-auto=validate` (Hibernate solo verifica), sin datos de ejemplo, cookie `secure`
+  y las clases `Migracion*` desactivadas: el esquema lo maneja únicamente Flyway.
+- **Primera vez en una base de producción vacía** hace falta el esquema base como `V1__baseline.sql`. Se genera una sola vez desde tu
+  base de desarrollo ya al día: `pg_dump --schema-only --no-owner --no-privileges inmobiliariadelcastillo > V1__baseline.sql`
+  y se copia a `db/migration/`. (Si la base de producción ya existe con datos, no hace falta: se toma como versión 1.)
+
+## Recibos, sesión y seguimiento de leads
+
+- **Recibos:** el número correlativo (`0001-00000023`) sale de la tabla `contadores_numeracion`, bloqueada con `SELECT ... FOR UPDATE`
+  dentro de la transacción del cobro. Dos cobros simultáneos hacen cola; si un cobro falla, su número vuelve a quedar libre.
+  Además `numero_recibo` tiene un índice único como red de seguridad.
+- **Cierre de sesión:** `POST /api/auth/logout` anota el identificador (`jti`) del token en `tokens_revocados` y el filtro de seguridad
+  lo rechaza desde ese momento, aunque la firma siga siendo válida. Una tarea diaria borra los ya vencidos.
+- **Cobros:** `POST /api/finanzas/cobranza/contratos/{id}/cobro` recibe un `CobroRequest` (solo los campos permitidos, validados con `@Valid`);
+  recibo, mora, comisión y neto los calcula el servidor.
+- **Seguimiento comercial de consultas** (`/api/consultas/**`, solo AGENTE/ADMIN): etapas Nueva → Contactada → Visita agendada →
+  En negociación → Ganada / Descartada; historial de contactos (llamada, WhatsApp, email, visita, nota) que no se edita ni se borra;
+  agenda de visitas y recordatorios con aviso de vencidos en el panel de Leads web. Agendar una visita pasa la consulta a "Visita agendada".
+
 ## Pendientes conocidos
 
-- Generación de PDF (rendición / recibo): los endpoints responden 501 hasta agregar iText.
-- `FacturadorService` tiene cálculos de saldo marcados como TODO.
+- Los listados (`GET /api/personas`, `/api/propiedades`, `/api/contratos`, etc.) devuelven todo y el frontend pagina en el navegador;
+  con miles de registros conviene paginar en el servidor.
+- `spring.jpa.open-in-view=true` se mantiene porque varios endpoints serializan entidades con relaciones LAZY; se podrá apagar cuando
+  esas respuestas pasen a DTOs.
+- Las entidades `Propiedad`, `Persona` y `ContratoOperacion` todavía se reciben directamente en sus endpoints (los servicios deciden qué campos
+  se copian; en contratos, el estado y el usuario responsable son solo de lectura para el navegador). El cobro ya usa DTO.
 - Borrado físico (no lógico) en propiedades, movimientos y rendiciones.
 - Firebase es opcional y está desactivado por defecto.

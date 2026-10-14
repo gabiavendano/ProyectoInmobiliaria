@@ -11,13 +11,14 @@ import { validarContrasena, AYUDA_CONTRASENA } from '../../utils/contrasena';
 import { validarNombre, validarUsuario } from '../../utils/texto';
 import CalendarioDisponibilidad from '../common/CalendarioDisponibilidad';
 import { nochesEntreFechas } from '../../utils/fechas';
+import { useModoOscuro } from '../../utils/useModoOscuro';
+import { leerAccesibilidad, aplicarAccesibilidad, CLASE_TEMA_PROPIO } from '../../utils/accesibilidad';
 import { useState, useEffect, useRef, useMemo, useCallback, useSyncExternalStore } from 'react';
 import './MapaInteractivo.css';
 
 const WHATSAPP_NUM = import.meta.env.VITE_WHATSAPP || "5493541557179";
 const VCP_CENTER = [-31.4201, -64.4993];
 const LS_FAV_KEY = 'delcastillo_favorites_v2';
-const LS_THEME_KEY = 'delcastillo_dark_mode';
 
 // ── Utilidades ───────────────────────────────────────────────────────────
 const leerJSON = (clave, porDefecto) => {
@@ -193,7 +194,7 @@ export default function MapaInteractivo({ onGoToAdmin }) {
     });
     const [favorites, setFavorites] = useState(() => (haySesion() ? leerJSON(LS_FAV_KEY, []) : []));
     const [expandedFilters, setExpandedFilters] = useState(false);
-    const [darkMode, setDarkMode] = useState(() => leerJSON(LS_THEME_KEY, false));
+    const [darkMode, cambiarModoOscuro] = useModoOscuro();   // mismo estado que el panel de accesibilidad
 
     const [filters, setFilters] = useState(FILTROS_VACIOS);
     const [sortMethod, setSortMethod] = useState('recent');
@@ -316,7 +317,17 @@ export default function MapaInteractivo({ onGoToAdmin }) {
         return () => clearTimeout(t);
     }, [cargarFavoritos]);
 
-    useEffect(() => { guardarJSON(LS_THEME_KEY, darkMode); }, [darkMode]);
+    // Esta pantalla tiene su propio tema oscuro: mientras está en pantalla, el filtro de inversión del panel de
+    // gestión se apaga (si no, los dos modos se encimarían y los colores quedarían mal).
+    useEffect(() => {
+        const html = document.documentElement;
+        html.classList.add(CLASE_TEMA_PROPIO);
+        aplicarAccesibilidad(leerAccesibilidad());
+        return () => {
+            html.classList.remove(CLASE_TEMA_PROPIO);
+            aplicarAccesibilidad(leerAccesibilidad());
+        };
+    }, []);
 
     // Escape cierra lo que esté abierto (de arriba hacia abajo)
     useEffect(() => {
@@ -714,7 +725,7 @@ export default function MapaInteractivo({ onGoToAdmin }) {
                     <button className={`nav-btn ${view === 'about' ? 'active' : ''}`} onClick={() => switchView('about')}><i className="fa-solid fa-circle-info"></i> <span>Nosotros</span></button>
                 </div>
                 <div className="topbar-right" style={{ gap: '15px' }}>
-                    <button className={`btn-dark-mode`} onClick={() => setDarkMode(!darkMode)} title="Alternar modo oscuro" aria-label="Alternar modo oscuro" style={{ background: 'rgba(255,255,255,0.2)', border: '1px solid var(--color-gris-borde)', borderRadius: '8px', padding: '6px 10px' }}>
+                    <button className={`btn-dark-mode`} onClick={() => cambiarModoOscuro(!darkMode)} title="Alternar modo oscuro" aria-label="Alternar modo oscuro" style={{ background: 'rgba(255,255,255,0.2)', border: '1px solid var(--color-gris-borde)', borderRadius: '8px', padding: '6px 10px' }}>
                         <i className={`fa-solid ${darkMode ? 'fa-sun' : 'fa-moon'}`}></i>
                     </button>
                     {isClientLoggedIn ? (

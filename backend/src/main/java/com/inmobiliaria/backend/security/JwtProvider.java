@@ -36,6 +36,7 @@ public class JwtProvider {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + expirationMs);
         return Jwts.builder()
+                .id(java.util.UUID.randomUUID().toString())   // identificador único del token: permite revocarlo al cerrar sesión
                 .subject(username)
                 .issuedAt(now)
                 .expiration(expiryDate)
@@ -45,6 +46,16 @@ public class JwtProvider {
 
     public String getUsernameFromToken(String token) {
         return parseClaims(token).getSubject();
+    }
+
+    /** Identificador único (jti) del token, o null si es un token anterior que no lo tenía. */
+    public String getIdFromToken(String token) {
+        return parseClaims(token).getId();
+    }
+
+    /** Momento en que vence el token. */
+    public Date getExpirationFromToken(String token) {
+        return parseClaims(token).getExpiration();
     }
 
     public boolean validateToken(String token) {

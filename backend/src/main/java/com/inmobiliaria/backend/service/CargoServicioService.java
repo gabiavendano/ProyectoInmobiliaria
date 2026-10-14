@@ -25,9 +25,8 @@ public class CargoServicioService {
     @Autowired private ContratoRepository contratoRepo;
 
     public List<CargoServicio> listar(String estado) {
-        List<CargoServicio> todos = repo.findAll();
-        if (estado == null || estado.isBlank()) return todos;
-        return todos.stream().filter(c -> estado.equals(c.getEstado())).toList();
+        if (estado == null || estado.isBlank()) return repo.findAll();
+        return repo.findByEstado(estado);
     }
 
     /** Un alquiler vigente (no temporario) sobre la propiedad: es a quien se le cobra el cargo. */

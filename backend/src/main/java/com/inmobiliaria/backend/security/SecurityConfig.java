@@ -101,7 +101,6 @@ public class SecurityConfig {
                 .requestMatchers("/api/inquilinos-contratos/**").hasAnyRole("AGENTE", "ADMIN")
                 .requestMatchers("/api/consultas/**").hasAnyRole("AGENTE", "ADMIN")
                 .requestMatchers("/api/leads/**").hasAnyRole("AGENTE", "ADMIN")
-                .requestMatchers("/api/render-pdf/**").hasAnyRole("AGENTE", "ADMIN")
 
                 // Todo lo demás, con login
                 .anyRequest().authenticated()

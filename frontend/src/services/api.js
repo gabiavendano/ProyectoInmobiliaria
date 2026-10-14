@@ -106,6 +106,13 @@ export const getLeads           = ()         => axios.get(BASE_LEADS);
 export const convertirLead      = (id, data) => axios.post(`${BASE_LEADS}/${id}/convertir`, data);
 export const getConsultas       = ()         => axios.get(BASE_CONS);
 export const actualizarConsulta = (id, data) => axios.patch(`${BASE_CONS}/${id}`, data);
+// Seguimiento comercial: historial de contactos, visitas y recordatorios de cada consulta
+export const getSeguimientoConsulta   = (id)       => axios.get(`${BASE_CONS}/${id}/seguimiento`);
+export const agregarSeguimientoConsulta = (id, d)  => axios.post(`${BASE_CONS}/${id}/seguimiento`, d);
+export const getAgendaConsulta        = (id)       => axios.get(`${BASE_CONS}/${id}/agenda`);
+export const agendarConsulta          = (id, d)    => axios.post(`${BASE_CONS}/${id}/agenda`, d);
+export const getAgendaPendientes      = ()         => axios.get(`${BASE_CONS}/agenda/pendientes`);
+export const completarAgenda          = (idAgenda, completada = true) => axios.patch(`${BASE_CONS}/agenda/${idAgenda}`, { completada });
 
 // ── CONTRATOS ────────────────────────────────────────────────────────────
 export const getContratos            = ()            => axios.get(BASE_CONT);
