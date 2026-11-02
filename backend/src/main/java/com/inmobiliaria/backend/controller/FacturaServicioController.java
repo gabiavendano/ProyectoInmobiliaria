@@ -26,14 +26,10 @@ public class FacturaServicioController {
     @Autowired
     private PersonaService personaService;
 
-    // ── Listado general ─────────────────────────────────────────────
-
     @GetMapping
     public List<FacturaServicio> listarTodos() {
         return service.listarTodos();
     }
-
-    // ── Búsquedas por filtro ────────────────────────────────────────
 
     @GetMapping("/estado/{estado}")
     public List<FacturaServicio> filtrarPorEstado(@PathVariable String estado) {
@@ -50,22 +46,16 @@ public class FacturaServicioController {
         return service.buscarPorTexto(q);
     }
 
-    // ── Cálculos ────────────────────────────────────────────────────
-
     @GetMapping("/total/{idPropiedad}")
     public ResponseEntity<Map<String, Object>> obtenerTotalPorPropiedad(@PathVariable Integer idPropiedad) {
         BigDecimal total = service.obtenerTotalPorPropiedad(idPropiedad);
         return ResponseEntity.ok(Map.of("idPropiedad", idPropiedad, "total", total));
     }
 
-    // ── Validaciones ────────────────────────────────────────────────
-
     @GetMapping("/validar-pendientes/{idPropiedad}")
     public ResponseEntity<?> validarPagosPendientes(@PathVariable Integer idPropiedad) {
         return ResponseEntity.ok(service.validarPagosPendientes(idPropiedad));
     }
-
-    // ── Acciones ────────────────────────────────────────────────────
 
     @PostMapping("/marcar-pagado/{idFactura}")
     public ResponseEntity<?> marcarPagado(@PathVariable Integer idFactura,
@@ -86,8 +76,6 @@ public class FacturaServicioController {
             Integer idPropiedad = Integer.parseInt(data.get("idPropiedad").toString());
             Propiedad prop = propiedadService.buscarPorId(idPropiedad)
                 .orElseThrow(() -> new IllegalArgumentException("Propiedad no encontrada"));
-            // Quién cargó la factura: el agente indicado, o la persona cuyo email coincide con el usuario logueado;
-            // si no existe, se usa el propietario de la propiedad como referencia.
             Persona agente = null;
             if (data.get("idAgente") != null && !data.get("idAgente").toString().isBlank())
                 agente = personaService.buscarPorId(Integer.parseInt(data.get("idAgente").toString())).orElse(null);
@@ -118,8 +106,6 @@ public class FacturaServicioController {
             return ResponseEntity.badRequest().body(Map.of("error", com.inmobiliaria.backend.config.Errores.msg(e)));
         }
     }
-
-    // ── Reportes ────────────────────────────────────────────────────
 
     @GetMapping("/reportes/vencidas")
     public List<FacturaServicio> obtenerFacturasVencidasHoy() {

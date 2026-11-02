@@ -24,16 +24,6 @@ import java.util.Base64;
 import java.util.Collections;
 import java.util.Map;
 
-/**
- * Filtro de autenticación. El token llega en la cookie HttpOnly de sesión (navegador) o en
- * "Authorization: Bearer ..." (herramientas y clientes que no son el navegador). Acepta dos tipos:
- *   1. JWT propio (emitido por /api/auth/login).
- *   2. ID Token de Firebase (solo si Firebase está configurado).
- *
- * Si no hay token o es inválido, el request sigue SIN autenticar y
- * SecurityConfig decide (devuelve 401/403 en rutas protegidas).
- * El rol SIEMPRE se lee de la base de datos, nunca del token.
- */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
@@ -51,7 +41,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     @Autowired(required = false)
     private FirebaseService firebaseService;
 
-    // Mismos orígenes que CORS: se usan para validar el Origin de pedidos con cookie
     @Value("${app.cors.allowed-origins:http://localhost:5173,http://127.0.0.1:5173}")
     private String allowedOrigins;
 
@@ -71,15 +60,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 filterChain.doFilter(request, response);
                 return;
             }
-            // Sesión por cookie: el navegador la manda sola, así que los pedidos que
-            // modifican datos deben demostrar que vienen de nuestro propio frontend (CSRF).
             if (!origenConfiable(request)) {
                 response.sendError(403, "Pedido rechazado (protección CSRF)");
                 return;
             }
         }
 
-        // 1. JWT propio
         if (jwtProvider.validateToken(token)) {
             String username = jwtProvider.getUsernameFromToken(token);
             UsuarioAutenticacion usuario = usuarioRepository.findByUsername(username).orElse(null);
@@ -90,7 +76,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
-        // 2. Token de Firebase
         if (esTokenDeFirebase(token)) {
             try {
                 Map<String, Object> resultado = firebaseService.validateToken(token);
@@ -108,17 +93,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
         }
 
-        // 3. Token inválido → sigue sin autenticar
         filterChain.doFilter(request, response);
     }
 
     private static final java.util.Set<String> METODOS_SEGUROS = java.util.Set.of("GET", "HEAD", "OPTIONS", "TRACE");
 
-    /**
-     * Defensa CSRF para la sesión por cookie: los métodos que modifican datos exigen el
-     * header "X-Requested-With" (un sitio ajeno no puede mandarlo sin que CORS lo bloquee)
-     * y, si el navegador manda "Origin", que sea uno de los orígenes permitidos.
-     */
     boolean origenConfiable(HttpServletRequest request) {
         if (METODOS_SEGUROS.contains(request.getMethod())) return true;
         if (request.getHeader("X-Requested-With") == null) return false;
@@ -137,7 +116,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         SecurityContextHolder.getContext().setAuthentication(auth);
     }
 
-    /** Un ID token de Firebase es un JWT cuyo "iss" es https://securetoken.google.com/<proyecto>. */
     private boolean esTokenDeFirebase(String token) {
         if (firebaseService == null || !firebaseService.isInitialized()) return false;
         try {

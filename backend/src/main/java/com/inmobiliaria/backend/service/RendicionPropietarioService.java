@@ -50,7 +50,7 @@ public class RendicionPropietarioService {
         r.setPropietario(propietario);
         r.setMesAno(mesAno);
         r.setFechaRender(LocalDate.now());
-        r.setTotalNeto(BigDecimal.ZERO);   // se acumula al agregar rendiciones mensuales
+        r.setTotalNeto(BigDecimal.ZERO);
         return repo.save(r);
     }
 

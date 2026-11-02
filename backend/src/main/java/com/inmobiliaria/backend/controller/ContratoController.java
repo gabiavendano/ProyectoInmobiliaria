@@ -19,10 +19,12 @@ public class ContratoController {
     @Autowired
     private com.inmobiliaria.backend.service.CobranzaService cobranzaService;
 
+    @Autowired
+    private com.inmobiliaria.backend.auditoria.Auditoria auditoria;
+
     @GetMapping
     public List<ContratoOperacion> listarTodos() { return service.listarTodos(); }
 
-    // Calendario de una propiedad: estadías temporarias confirmadas y en borrador (uso interno)
     @GetMapping("/ocupacion/{idPropiedad}")
     public List<Map<String, Object>> ocupacion(@PathVariable Integer idPropiedad,
                                                @RequestParam(required = false) Integer excluir) {
@@ -35,82 +37,80 @@ public class ContratoController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    // POST con todas las validaciones — devuelve 400 + mensaje si algo falla
     @PostMapping
     public ResponseEntity<?> crear(@RequestBody ContratoOperacion contrato,
                                    org.springframework.security.core.Authentication auth) {
         try {
-            // Quién lo carga lo decide el servidor (el usuario logueado), no el formulario
             contrato.setUsuarioResponsable(com.inmobiliaria.backend.config.UsuarioActual.nombre());
-            return ResponseEntity.ok(service.crearContrato(contrato));
+            return ResponseEntity.ok(auditoria.registrar("CREAR", "Contrato", service.crearContrato(contrato),
+                ContratoOperacion::getIdOperacion, c -> "Alta de " + c.getTipoContrato() + " en estado " + c.getEstadoContrato()));
         } catch (IllegalStateException | IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", com.inmobiliaria.backend.config.Errores.msg(e)));
         }
     }
 
-    // PUT: corregir una operación en borrador o vigente
     @PutMapping("/{id}")
     public ResponseEntity<?> actualizar(@PathVariable Integer id, @RequestBody ContratoOperacion contrato) {
         try {
-            return ResponseEntity.ok(service.actualizarContrato(id, contrato));
+            return ResponseEntity.ok(auditoria.registrar("MODIFICAR", "Contrato", service.actualizarContrato(id, contrato),
+                ContratoOperacion::getIdOperacion, c -> "Datos de la operación actualizados"));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", com.inmobiliaria.backend.config.Errores.msg(e)));
         }
     }
 
-    // PATCH: pasar un borrador a operación vigente (bloquea la propiedad)
     @PatchMapping("/{id}/activar")
     public ResponseEntity<?> activar(@PathVariable Integer id) {
         try {
-            return ResponseEntity.ok(service.activarContrato(id));
+            return ResponseEntity.ok(auditoria.registrar("ACTIVAR", "Contrato", service.activarContrato(id),
+                ContratoOperacion::getIdOperacion, c -> "Operación activada"));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", com.inmobiliaria.backend.config.Errores.msg(e)));
         }
     }
 
-    // PATCH: finalizar un alquiler que terminó (la propiedad vuelve a Disponible)
     @PatchMapping("/{id}/finalizar")
     public ResponseEntity<?> finalizar(@PathVariable Integer id) {
         try {
-            return ResponseEntity.ok(service.finalizarContrato(id));
+            return ResponseEntity.ok(auditoria.registrar("FINALIZAR", "Contrato", service.finalizarContrato(id),
+                ContratoOperacion::getIdOperacion, c -> "Operación finalizada"));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", com.inmobiliaria.backend.config.Errores.msg(e)));
         }
     }
 
-    // PATCH: rescisión sin borrar
     @PatchMapping("/{id}/rescindir")
     public ResponseEntity<?> rescindir(@PathVariable Integer id) {
         try {
-            return ResponseEntity.ok(service.rescindirContrato(id));
+            return ResponseEntity.ok(auditoria.registrar("RESCINDIR", "Contrato", service.rescindirContrato(id),
+                ContratoOperacion::getIdOperacion, c -> "Contrato rescindido; la propiedad vuelve a Disponible"));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", com.inmobiliaria.backend.config.Errores.msg(e)));
         }
     }
 
-    // PATCH: cierre de venta y transferencia de propiedad
     @PatchMapping("/{id}/cerrar-venta")
     public ResponseEntity<?> cerrarVenta(@PathVariable Integer id) {
         try {
             service.cerrarVenta(id);
+            auditoria.registrar("CERRAR_VENTA", "Contrato", id, "Venta cerrada y propiedad transferida");
             return ResponseEntity.ok(Map.of("mensaje", "Venta cerrada. Propiedad transferida."));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", com.inmobiliaria.backend.config.Errores.msg(e)));
         }
     }
 
-    // PATCH: cierre de permuta (cada propiedad pasa a nombre de la otra parte)
     @PatchMapping("/{id}/cerrar-permuta")
     public ResponseEntity<?> cerrarPermuta(@PathVariable Integer id) {
         try {
             service.cerrarPermuta(id);
+            auditoria.registrar("CERRAR_PERMUTA", "Contrato", id, "Permuta cerrada y propiedades transferidas");
             return ResponseEntity.ok(Map.of("mensaje", "Permuta cerrada. Propiedades transferidas."));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", com.inmobiliaria.backend.config.Errores.msg(e)));
         }
     }
 
-    // POST: registrar pago mensual con cálculo de mora
     @PostMapping("/{id}/liquidaciones")
     public ResponseEntity<?> registrarLiquidacion(@PathVariable Integer id,
                                                    @RequestBody LiquidacionMensual liq) {
@@ -119,7 +119,8 @@ public class ContratoController {
                 liq.setContrato(new ContratoOperacion());
             }
             liq.getContrato().setIdOperacion(id);
-            return ResponseEntity.ok(cobranzaService.registrarCobro(liq));
+            return ResponseEntity.ok(auditoria.registrar("COBRAR", "Cobro", cobranzaService.registrarCobro(liq),
+                LiquidacionMensual::getIdLiquidacion, l -> "Recibo " + l.getNumeroRecibo() + " por " + l.getMoneda() + " " + l.getTotalAbonadoInquilino()));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", com.inmobiliaria.backend.config.Errores.msg(e)));
         }

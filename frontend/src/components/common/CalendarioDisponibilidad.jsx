@@ -1,10 +1,6 @@
 import { useMemo, useState } from "react";
 import { nochesEntreFechas } from "../../utils/fechas";
 
-// Calendario de disponibilidad de un alquiler temporario.
-// Las noches ocupadas van de "desde" (check-in) a "hasta" (check-out) SIN incluir el día de salida:
-// el día de check-out de una estadía puede ser el check-in de la siguiente.
-
 const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 const DIAS = ["L", "M", "X", "J", "V", "S", "D"];
 
@@ -14,7 +10,6 @@ const sumarDias = (s, n) => { const [y, m, d] = partes(s); const f = new Date(y,
 const hoyIso = () => { const n = new Date(); return iso(n.getFullYear(), n.getMonth(), n.getDate()); };
 const fmt = (s) => { const [y, m, d] = partes(s); return `${String(d).padStart(2, "0")}/${String(m).padStart(2, "0")}/${y}`; };
 
-/** Conjunto con todas las noches (YYYY-MM-DD) cubiertas por una lista de rangos. */
 function nochesDe(rangos) {
   const set = new Set();
   (rangos || []).forEach(r => {
@@ -25,7 +20,6 @@ function nochesDe(rangos) {
   return set;
 }
 
-// Paleta del sistema: solo se destacan en rojo las noches ocupadas; lo libre queda neutro.
 const COLORES = {
   libre:    { bg: "#FFFFFF", fg: "#222222", borde: "1px solid #D9D9D9" },
   ocupada:  { bg: "var(--color-rojo, #C8102E)", fg: "#FFFFFF", borde: "1px solid transparent" },
@@ -36,7 +30,7 @@ const COLORES = {
 
 function Mes({ anio, mes, ocupadas, tentativas, seleccion, hoy, onClic }) {
   const primero = new Date(anio, mes, 1);
-  const offset = (primero.getDay() + 6) % 7;            // semana que empieza en lunes
+  const offset = (primero.getDay() + 6) % 7;
   const dias = new Date(anio, mes + 1, 0).getDate();
   const celdas = [];
   for (let i = 0; i < offset; i++) celdas.push(null);
@@ -73,10 +67,6 @@ function Mes({ anio, mes, ocupadas, tentativas, seleccion, hoy, onClic }) {
   );
 }
 
-/**
- * ocupadas: [{ desde, hasta, estado? }]  (estado "Borrador" = reserva sin confirmar, se pinta en rojo claro con borde punteado)
- * seleccion: { desde, hasta } (opcional)    onSeleccion({ desde, hasta }) (opcional: si no se pasa, el calendario es solo de consulta)
- */
 export default function CalendarioDisponibilidad({ ocupadas = [], seleccion, onSeleccion, cargando = false }) {
   const hoy = hoyIso();
   const [y0, m0] = partes(hoy);
@@ -85,7 +75,7 @@ export default function CalendarioDisponibilidad({ ocupadas = [], seleccion, onS
 
   const confirmadas = useMemo(() => nochesDe(ocupadas.filter(r => r.estado !== "Borrador")), [ocupadas]);
   const tentativas = useMemo(() => nochesDe(ocupadas.filter(r => r.estado === "Borrador")), [ocupadas]);
-  const bloqueadas = useMemo(() => new Set([...confirmadas]), [confirmadas]);   // los borradores no impiden elegir fechas
+  const bloqueadas = useMemo(() => new Set([...confirmadas]), [confirmadas]);
 
   const mover = (n) => setBase(b => { const f = new Date(b.anio, b.mes + n, 1); return { anio: f.getFullYear(), mes: f.getMonth() }; });
   const siguiente = new Date(base.anio, base.mes + 1, 1);
@@ -102,11 +92,9 @@ export default function CalendarioDisponibilidad({ ocupadas = [], seleccion, onS
       if (bloqueadas.has(f)) return setAviso("Esa noche ya está ocupada: elegí otra fecha de llegada.");
       return onSeleccion({ desde: f, hasta: "" });
     }
-    // La estadía cubre las noches [desde, f): ninguna puede estar ocupada
     let d = desde;
     while (d < f) {
       if (bloqueadas.has(d)) {
-        // El rango pisa noches ocupadas: si la fecha tocada está libre, se toma como nueva llegada
         if (!bloqueadas.has(f)) { setAviso("Ese rango incluye noches ocupadas: tomé esta fecha como nueva llegada. Ahora elegí la salida."); return onSeleccion({ desde: f, hasta: "" }); }
         return setAviso("Ese rango incluye noches ocupadas. Elegí otras fechas.");
       }

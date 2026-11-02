@@ -10,14 +10,12 @@ const INTERRUPTORES = [
   ['focoGrande', 'Foco más grueso', 'Resalta con más fuerza el elemento seleccionado con el teclado.'],
 ];
 
-/** Botón de la barra superior que abre el panel de opciones de accesibilidad. */
 export default function PanelAccesibilidad() {
   const [abierto, setAbierto] = useState(false);
   const [opts, setOpts] = useState(leerAccesibilidad);
   const contenedor = useRef(null);
   const boton = useRef(null);
 
-  // Escape y clic afuera cierran el panel
   useEffect(() => {
     if (!abierto) return;
     const alTeclear = (e) => { if (e.key === 'Escape') { setAbierto(false); boton.current?.focus(); } };

@@ -16,7 +16,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/** Carga de servicios y expensas por unidad (prorrateo) para cobrar junto con el alquiler. */
 @Service
 public class CargoServicioService {
 
@@ -30,7 +29,6 @@ public class CargoServicioService {
         return todos.stream().filter(c -> estado.equals(c.getEstado())).toList();
     }
 
-    /** Un alquiler vigente (no temporario) sobre la propiedad: es a quien se le cobra el cargo. */
     private boolean tieneAlquilerVigente(Integer idPropiedad) {
         return contratoRepo.findByPropiedadIdPropiedad(idPropiedad).stream().anyMatch(c ->
             c.getTipoContrato() == ContratoOperacion.TipoContrato.Locacion
@@ -38,10 +36,6 @@ public class CargoServicioService {
                 && c.getTempCheckIn() == null);
     }
 
-    /**
-     * data: { periodoMesAnio: "2026-09", items: [ { idPropiedad, concepto, monto, medicion?, unidadMedida?, observaciones? } ] }
-     * Todo o nada: si un renglón es inválido no se guarda ninguno.
-     */
     @SuppressWarnings("unchecked")
     @Transactional
     public List<CargoServicio> crearLote(Map<String, Object> data) {
@@ -72,7 +66,7 @@ public class CargoServicioService {
             c.setPeriodoMesAnio(periodo);
             c.setMonto(monto);
             if (it.get("medicion") != null && !it.get("medicion").toString().isBlank()) {
-                try { c.setMedicion(new BigDecimal(it.get("medicion").toString())); } catch (Exception ignorada) { /* medición opcional */ }
+                try { c.setMedicion(new BigDecimal(it.get("medicion").toString())); } catch (Exception ignorada) {  }
             }
             if (it.get("unidadMedida") != null) c.setUnidadMedida(it.get("unidadMedida").toString());
             if (it.get("observaciones") != null) c.setObservaciones(it.get("observaciones").toString());

@@ -18,15 +18,6 @@ import java.lang.reflect.Modifier;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * Amplía las columnas de texto de la base que quedaron más cortas que lo que declara el sistema.
- *
- * "ddl-auto=update" crea las columnas que faltan pero nunca cambia el largo de las que ya existen,
- * así que una base creada con una versión anterior puede rechazar textos que el sistema sí permite
- * ("value too long for type character varying"). Al arrancar se compara cada columna de texto con el
- * largo declarado en @Column y, si la de la base es menor, se agranda. Solo agranda: nunca achica.
- * Es seguro correrla muchas veces. Si algo falla no detiene el arranque.
- */
 @Component
 @Order(1)
 public class MigracionLargos implements CommandLineRunner {
@@ -54,7 +45,7 @@ public class MigracionLargos implements CommandLineRunner {
                 for (Field f : clase.getDeclaredFields()) {
                     if (f.getType() != String.class || Modifier.isStatic(f.getModifiers())) continue;
                     Column c = f.getAnnotation(Column.class);
-                    if (c == null || !c.columnDefinition().isEmpty()) continue;   // los TEXT no tienen tope
+                    if (c == null || !c.columnDefinition().isEmpty()) continue;
                     String columna = (!c.name().isEmpty() ? c.name() : snake(f.getName())).toLowerCase(Locale.ROOT);
                     cambios += ajustar(tabla, columna, c.length());
                 }

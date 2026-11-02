@@ -9,17 +9,14 @@ import { comoBoton } from "../../utils/accesibilidad";
 import { estadoMes } from "../../utils/finanzas";
 import { MONEDAS, normalizarMoneda, nombreMoneda } from "../../utils/monedas";
 
-// Color de las barras de la cartera (una sola serie → un solo color)
 const COLOR_CARTERA = "#2a78d6";
 
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const ESTADO_LABEL = { EnObra: "En obra", Disponible: "Disponible", Reservada: "Reservada", Alquilada: "Alquilada", Vendida: "Vendida", Permutada: "Permutada", Inactiva: "Inactiva", Suspendida: "Suspendida" };
 const OPERACION_LABEL = { Venta: "Venta", AlquilerPermanente: "Alquiler Anual", AlquilerTemporario: "Alq. temporario", Permuta: "Permuta" };
 
-// ── Fechas (siempre en hora local, sin desfasajes por zona horaria) ─────────
 const isoLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const aUTC = (iso) => { const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null; };
-// Días desde hoy hasta la fecha (negativo = ya pasó)
 const diasHasta = (iso, hoyIso) => {
   const a = aUTC(iso), b = aUTC(hoyIso);
   return a === null || b === null ? null : Math.round((a - b) / 86400000);
@@ -37,13 +34,11 @@ const ultimosMeses = (n, hoy) => {
 };
 
 const esPendiente = (mv) => /^pendiente/i.test(mv.estado || "");
-const esValido = (mv) => !esPendiente(mv) && !/^(anulad|cancelad)/i.test(mv.estado || "");   // movimiento efectivamente realizado
+const esValido = (mv) => !esPendiente(mv) && !/^(anulad|cancelad)/i.test(mv.estado || "");
 const monedaDe = (mv) => normalizarMoneda(mv.moneda);
-// Símbolo corto para los importes del panel: "US$", "€" o "$"
 const simboloPanel = (mo) => ({ USD: "US$", EUR: "€" }[mo] || "$");
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 
-// Tarjetas de "Finanzas del mes"
 const PANEL = { border: "1px solid var(--color-gris-borde)", borderRadius: "10px", padding: "14px 16px" };
 const TITULO_PANEL = { fontSize: "0.75rem", fontWeight: 700, color: "var(--color-gris-texto)", textTransform: "uppercase", letterSpacing: "0.03em" };
 function Fila({ et, valor, fuerte, color }) {
@@ -62,7 +57,6 @@ function BarrasHorizontales({ filas, vacio, unidad = "propiedades", nombre }) {
     <ul aria-label={nombre} style={{ display: "flex", flexDirection: "column", gap: "10px", listStyle: "none", margin: 0, padding: 0 }}>
       {filas.map(f => (
         <li key={f.etiqueta} title={`${f.etiqueta}: ${f.valor}`} style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-          {/* Para lectores de pantalla: una frase completa en lugar de la barra dibujada */}
           <span className="sr-only">{`${f.etiqueta}: ${f.valor} ${f.valor === 1 && unidad.endsWith("s") ? unidad.slice(0, -1) : unidad}`}</span>
           <span aria-hidden="true" style={{ width: "110px", flexShrink: 0, fontSize: "0.85rem", color: "var(--color-negro)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{f.etiqueta}</span>
           <div aria-hidden="true" style={{ flex: 1, display: "flex", alignItems: "center", minWidth: 0 }}>
@@ -85,7 +79,6 @@ function PanelGeneral({ usuario, setVista }) {
     Promise.allSettled(fuentes).then((res) => {
       if (!activo) return;
       const lista = (i) => (res[i].status === "fulfilled" && Array.isArray(res[i].value.data) ? res[i].value.data : []);
-      // Moneda inicial: la que más movimientos completados tuvo en los últimos 6 meses (si no hay, pesos)
       const desde = ultimosMeses(6, new Date())[0].clave;
       const porMoneda = {};
       lista(4).forEach(mv => { if (esValido(mv) && String(mv.fecha || "").slice(0, 7) >= desde) porMoneda[monedaDe(mv)] = (porMoneda[monedaDe(mv)] || 0) + 1; });
@@ -99,8 +92,6 @@ function PanelGeneral({ usuario, setVista }) {
     return () => { activo = false; };
   }, []);
 
-  // El día se renueva solo: si el panel queda abierto pasada la medianoche (o la pestaña vuelve a estar a la vista),
-  // los vencimientos y los gráficos se recalculan con la fecha real.
   const [hoy, setHoy] = useState(() => new Date());
   useEffect(() => {
     const revisar = () => setHoy(prev => { const ahora = new Date(); return isoLocal(ahora) === isoLocal(prev) ? prev : ahora; });
@@ -110,7 +101,6 @@ function PanelGeneral({ usuario, setVista }) {
   }, []);
   const hoyIso = isoLocal(hoy);
 
-  // ── Indicadores generales ──────────────────────────────────────────────
   const resumen = useMemo(() => {
     if (!datos) return null;
     return {
@@ -122,7 +112,6 @@ function PanelGeneral({ usuario, setVista }) {
     };
   }, [datos]);
 
-  // ── Requiere atención ──────────────────────────────────────────────────
   const atencion = useMemo(() => {
     if (!datos) return [];
     const items = [];
@@ -136,7 +125,7 @@ function PanelGeneral({ usuario, setVista }) {
     });
 
     const contratos = datos.contratos
-      .filter(c => c.estadoContrato === "Vigente" && !c.tempCheckIn)   // una estadía temporaria que termina no es un contrato por vencer
+      .filter(c => c.estadoContrato === "Vigente" && !c.tempCheckIn)
       .map(c => ({ c, dias: diasHasta(c.fechaFin || c.alqFechaFin, hoyIso) }))
       .filter(x => x.dias !== null && x.dias <= 60)
       .sort((a, b) => a.dias - b.dias);
@@ -149,7 +138,6 @@ function PanelGeneral({ usuario, setVista }) {
       detalle: nombres(contratos.map(x => `${x.c.propiedad?.titulo || `Operación #${x.c.idOperacion}`} (${x.dias < 0 ? "vencido" : x.dias === 0 ? "vence hoy" : `en ${x.dias} d`})`))
     });
 
-    // Contratos cargados como borrador que todavía no se firmaron
     const borradores = datos.contratos.filter(c => c.estadoContrato === "Borrador");
     if (borradores.length) items.push({
       id: "borradores", icono: "fa-file-pen", tono: "warn", vista: "contratos", cta: "Ver borradores",
@@ -157,7 +145,6 @@ function PanelGeneral({ usuario, setVista }) {
       detalle: nombres(borradores.map(c => c.propiedad?.titulo || `Operación #${c.idOperacion}`))
     });
 
-    // Alquileres temporarios: llegadas, salidas y cobros de seña / saldo
     const estadias = datos.contratos.filter(c => c.tipoContrato === "Locacion" && c.tempCheckIn);
     const huesped = (c) => c.compradorInquilino?.nombreCompleto || "huésped";
     const llegadas = estadias.filter(c => c.estadoContrato === "Vigente")
@@ -184,10 +171,9 @@ function PanelGeneral({ usuario, setVista }) {
     const salSin = estadias.filter(c => {
       if (!["Vigente", "Finalizado"].includes(c.estadoContrato) || c.tempSaldoCobradoFecha) return false;
       const dIn = diasHasta(c.tempCheckIn, hoyIso), dOut = diasHasta(c.tempCheckOut, hoyIso);
-      return dIn !== null && dIn <= 0 && dOut !== null && dOut >= -90 && Number(c.tempPrecioTotal) > 0;   // ya llegó (el saldo se cobra al ingresar); se mira hasta 90 días después de la salida
+      return dIn !== null && dIn <= 0 && dOut !== null && dOut >= -90 && Number(c.tempPrecioTotal) > 0;
     });
     salSin.forEach(c => {
-      // Con recibos emitidos manda lo cobrado de verdad; si solo hay una fecha cargada a mano, se descuenta la seña
       const cobradoReal = datos.cobros.filter(l => !l.anulada && l.contrato?.idOperacion === c.idOperacion && (l.concepto === "Seña de estadía" || l.concepto === "Saldo de estadía"))
         .reduce((t, l) => t + Number(l.montoAlquilerBase || 0), 0);
       const falta = Math.max(Number(c.tempPrecioTotal) - (cobradoReal > 0 ? cobradoReal : (c.tempSeniaCobradaFecha ? Number(c.tempSenia) || 0 : 0)), 0);
@@ -199,7 +185,6 @@ function PanelGeneral({ usuario, setVista }) {
       detalle: nombres(salSin.map(c => `${c.propiedad?.titulo || "Propiedad"} · ${huesped(c)}`))
     });
 
-    // Honorarios profesionales que todavía no se cobraron (operaciones vigentes o finalizadas; las anuladas no cuentan)
     const pendHon = {};
     const conHonPend = [];
     datos.contratos.filter(c => c.estadoContrato === "Vigente" || c.estadoContrato === "Finalizado").forEach(c => {
@@ -223,7 +208,6 @@ function PanelGeneral({ usuario, setVista }) {
       detalle: nombres(facturas.map(f => `${f.tipoServicio || "Servicio"} · ${f.propiedad?.titulo || "Propiedad"}`))
     });
 
-    // Alquileres anuales vigentes cuyo vencimiento de este mes ya pasó sin cobro registrado
     const mesHoy = hoyIso.slice(0, 7);
     const sinCobrar = datos.contratos.filter(c => {
       if (c.tipoContrato !== "Locacion" || c.estadoContrato !== "Vigente" || c.tempCheckIn || c.tempCheckOut) return false;
@@ -239,8 +223,6 @@ function PanelGeneral({ usuario, setVista }) {
       detalle: nombres(sinCobrar.map(c => `${c.propiedad?.titulo || "Propiedad"} (${c.compradorInquilino?.nombreCompleto || "inquilino"})`))
     });
 
-    // Sin contar dos veces la misma plata: un ingreso pendiente de una propiedad que ya figura arriba como
-    // "alquiler sin cobrar" (o, si es de honorarios/comisión, como "honorarios por cobrar") no se repite acá.
     const idsRenta = new Set(sinCobrar.map(c => c.propiedad?.idPropiedad).filter(Boolean));
     const idsHon = new Set(conHonPend.map(c => c.propiedad?.idPropiedad).filter(Boolean));
     const esConceptoHon = (m) => /honorario|comisi/i.test(m.conceptoIngreso || "");
@@ -285,7 +267,6 @@ function PanelGeneral({ usuario, setVista }) {
     return items;
   }, [datos, hoyIso]);
 
-  // ── Finanzas del mes y últimos 6 meses ─────────────────────────────────
   const finanzas = useMemo(() => {
     if (!datos) return null;
     const meses = ultimosMeses(6, hoy).map(m => ({ ...m, ingresos: 0, egresos: 0 }));
@@ -307,11 +288,10 @@ function PanelGeneral({ usuario, setVista }) {
     });
     const actual = meses[meses.length - 1];
 
-    // ── Lo que se queda la inmobiliaria en el mes (no incluye lo que se rinde a los propietarios) ──
     const mesClave = actual.clave;
     const esEstadia = (c) => c.tipoContrato === "Locacion" && !!c.tempCheckIn;
     let comisiones = 0, aPropietarios = 0, honorarios = 0;
-    const comisionPorEstadia = {};   // lo ya retenido al propietario en cada estadía (para no contarlo dos veces)
+    const comisionPorEstadia = {};
     datos.cobros.forEach(l => {
       if (l.anulada || normalizarMoneda(l.moneda) !== moneda) return;
       if ((l.concepto === "Seña de estadía" || l.concepto === "Saldo de estadía") && l.contrato?.idOperacion != null)
@@ -320,14 +300,12 @@ function PanelGeneral({ usuario, setVista }) {
       comisiones += Number(l.montoComisionInmobiliaria) || 0;
       aPropietarios += Number(l.montoNetoARendir) || 0;
     });
-    // Honorarios de las operaciones (venta, permuta, locación, huésped): lo cobrado, en el mes de la fecha de cobro cargada
     datos.contratos.forEach(c => {
       if (normalizarMoneda(c.honMoneda) !== moneda) return;
       ["A", "B"].forEach(p => {
         if (c[`honParte${p}Estado`] === "Anulado") return;
         if (String(c[`honParte${p}FechaCobro`] || "").slice(0, 7) !== mesClave) return;
         let cobrado = Number(c[`honParte${p}Cobrado`]) || 0;
-        // En una estadía, la parte del propietario se retiene en cada cobro y ya está sumada arriba
         if (p === "A" && esEstadia(c)) cobrado = Math.max(cobrado - (comisionPorEstadia[c.idOperacion] || 0), 0);
         honorarios += cobrado;
       });
@@ -336,7 +314,6 @@ function PanelGeneral({ usuario, setVista }) {
     return { meses, actual, porCobrar, porPagar, inmo };
   }, [datos, moneda, hoy]);
 
-  // ── Cartera de propiedades ─────────────────────────────────────────────
   const cartera = useMemo(() => {
     if (!datos) return null;
     const cuenta = (arr, fn) => {
@@ -344,11 +321,9 @@ function PanelGeneral({ usuario, setVista }) {
       arr.forEach(x => { const k = fn(x); m[k] = (m[k] || 0) + 1; });
       return Object.entries(m).map(([etiqueta, valor]) => ({ etiqueta, valor })).sort((a, b) => b.valor - a.valor);
     };
-    // Mismo criterio que las tarjetas: un complejo con unidades es solo el contenedor; cuentan sus unidades.
     const reales = datos.propiedades.filter(p => !esContenedor(p));
     const disponibles = reales.filter(p => p.estadoPropiedad === "Disponible");
     const zonas = cuenta(reales, p => p.zona || "Sin zona");
-    // Disponibles por operación: una propiedad ofrecida en varias operaciones cuenta en cada una
     const porOp = {};
     disponibles.forEach(p => {
       const ops = operacionesDe(p);
@@ -358,7 +333,6 @@ function PanelGeneral({ usuario, setVista }) {
       porEstado: cuenta(reales, p => ESTADO_LABEL[p.estadoPropiedad] || p.estadoPropiedad || "Sin estado"),
       porOperacion: Object.entries(porOp).map(([etiqueta, valor]) => ({ etiqueta, valor })).sort((a, b) => b.valor - a.valor),
       zonas: zonas.slice(0, 6),
-      // Un alquiler temporario nunca se "ocupa" (sigue Disponible aunque tenga estadías): no sirve para medir cuánto tarda en colocarse
       masViejas: disponibles
         .filter(p => p.tipoOperacion !== "AlquilerTemporario")
         .map(p => ({ p, dias: -diasHasta(p.dateAdded, hoyIso) }))
@@ -377,12 +351,10 @@ function PanelGeneral({ usuario, setVista }) {
 
   return (
     <div className="view-section active">
-      {/* Aviso para lectores de pantalla: cuando los datos terminan de cargar bien (si falla algo, avisa el cartel naranja) */}
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {datos && datos.fallaron.length === 0 ? "Datos del panel cargados." : ""}
       </div>
 
-      {/* ── Tarjetas principales ─────────────────────────────────────── */}
       <div className="stat-card-container">
         <div className="stat-card red" {...comoBoton(() => setVista("propiedades"), { "aria-label": "Propiedades disponibles: ir a Propiedades" })} style={{ cursor: "pointer" }}>
           <div className="stat-info"><h2>Propiedades Disponibles</h2><p>{resumen ? resumen.disponibles : "…"}</p><span>{resumen ? `de ${resumen.totalPropiedades} cargadas` : ""}</span></div>
@@ -408,7 +380,6 @@ function PanelGeneral({ usuario, setVista }) {
         </div>
       )}
 
-      {/* ── Acceso rápido ────────────────────────────────────────────── */}
       <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginBottom: "25px" }}>
         <button type="button" className="btn btn-rojo" onClick={() => setVista("propiedades")}><i className="fa-solid fa-plus"></i> Nueva propiedad</button>
         <button type="button" className="btn btn-outline" onClick={() => setVista("personas")}><i className="fa-solid fa-user-plus"></i> Nuevo cliente</button>
@@ -416,7 +387,6 @@ function PanelGeneral({ usuario, setVista }) {
         <button type="button" className="btn btn-outline" onClick={() => setVista("finanzas")}><i className="fa-solid fa-wallet"></i> Registrar movimiento</button>
       </div>
 
-      {/* ── Requiere atención ────────────────────────────────────────── */}
       <div className="card" style={{ marginBottom: "25px" }}>
         <div className="card-header">
           <h2 className="card-title"><i className="fa-solid fa-bell" aria-hidden="true"></i> Requiere atención</h2>
@@ -444,7 +414,6 @@ function PanelGeneral({ usuario, setVista }) {
         )}
       </div>
 
-      {/* ── Finanzas del mes ─────────────────────────────────────────── */}
       <div className="card" style={{ marginBottom: "25px" }}>
         <div className="card-header">
           <h2 className="card-title"><i className="fa-solid fa-chart-column" aria-hidden="true"></i> Finanzas del mes</h2>
@@ -461,7 +430,6 @@ function PanelGeneral({ usuario, setVista }) {
         ) : (
           <>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", gap: "16px", marginBottom: "18px" }}>
-              {/* Lo más importante: lo que queda para la inmobiliaria */}
               <div style={{ ...PANEL, borderLeft: "5px solid var(--color-rojo)", background: "#FAFAFA" }}>
                 <div style={TITULO_PANEL}>Lo que se queda la inmobiliaria · {mesActual}</div>
                 <div style={{ fontSize: "2rem", fontWeight: 800, color: "var(--color-rojo)", fontVariantNumeric: "tabular-nums", lineHeight: 1.1, margin: "4px 0 10px" }}>{fmtMoneda(finanzas.inmo.total)}</div>
@@ -504,7 +472,6 @@ function PanelGeneral({ usuario, setVista }) {
         )}
       </div>
 
-      {/* ── Cartera de propiedades ───────────────────────────────────── */}
       <div className="card" style={{ marginBottom: "25px" }}>
         <div className="card-header">
           <h2 className="card-title"><i className="fa-solid fa-house-chimney" aria-hidden="true"></i> Cartera de propiedades</h2>

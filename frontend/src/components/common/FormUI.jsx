@@ -1,5 +1,3 @@
-// Componentes de formulario compartidos por Personas, Propiedades, Contratos y Finanzas.
-// Viven afuera de los formularios para que React no los recree en cada tecla (si no, el input pierde el foco).
 import { comoBoton } from '../../utils/accesibilidad';
 
 export const Botones = ({ label, options, name, valorActual, onChange }) => (
@@ -17,7 +15,6 @@ export const Botones = ({ label, options, name, valorActual, onChange }) => (
 );
 
 export const InputG = ({ label, name, type = "text", ph = "", col = 1, valorActual, onChange, icon, list, inputMode, maxLength, min, max, step, requerido, error }) => {
-  // En campos numéricos con mínimo 0 no se puede tipear el signo menos ni la notación científica
   const sinNegativos = type === "number" && min !== undefined && Number(min) >= 0;
   const bloquear = sinNegativos ? (e) => { if (e.key === "-" || e.key === "+" || e.key === "e" || e.key === "E") e.preventDefault(); } : undefined;
   const input = (

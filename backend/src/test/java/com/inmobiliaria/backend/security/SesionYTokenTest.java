@@ -8,7 +8,6 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Token JWT (jjwt 0.12) y cookie de sesión HttpOnly con su defensa CSRF. */
 class SesionYTokenTest {
 
     private static final String SECRETO = "una-clave-de-prueba-bien-larga-de-mas-de-32-caracteres";
@@ -42,7 +41,6 @@ class SesionYTokenTest {
     @Test
     void tokenAlteradoOVencidoOConOtraClaveNoValida() {
         String t = jwt.generateToken("gabi");
-        // Se cambia un carácter del medio de la firma (agregar uno al final puede ser ignorado al decodificar)
         int i = t.length() - 6;
         String alterado = t.substring(0, i) + (t.charAt(i) == 'A' ? 'B' : 'A') + t.substring(i + 1);
         assertFalse(jwt.validateToken(alterado));

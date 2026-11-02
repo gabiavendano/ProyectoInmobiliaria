@@ -6,9 +6,6 @@ import { soloDigitos, fmtFecha } from "../../utils/personas";
 import OpcionesMoneda from "../common/OpcionesMoneda";
 import { avisar } from "../../utils/avisos";
 
-// =========================================================================
-// 1. CONSTANTES Y DICCIONARIOS
-// =========================================================================
 const RELACIONES_COMERCIALES = ["Propietario", "Comprador", "Locatario", "Garante", "Inversor", "Interesado", "Otro"];
 const MEDIOS_CONTACTO = ["WhatsApp", "Llamada Telefónica", "Email", "Presencial en Oficina"];
 const EXTRAS_BUSQUEDA = ["Cochera", "Jardín", "Pileta", "Balcón", "Terraza", "Quincho", "Ascensor", "Seguridad 24hs", "Amenities", "Apto mascotas", "Apto profesional"];
@@ -20,35 +17,25 @@ const PLAZOS_ALQUILER = ["2 Años (Ley)", "Comercial (3 Años)", "Temporario (D�
 
 const hoyISO = () => new Date().toISOString().split("T")[0];
 
-// =========================================================================
-// 2. ESTADO INICIAL (función: así la fecha de "primer contacto" siempre es la de hoy)
-// =========================================================================
 const vacio = () => ({
-  // 1. Identificación
   tipoCliente: "Persona humana",
   nombre: "", apellido: "", dni: "", cuitCuil: "", fechaNacimiento: "", nacionalidad: "Argentina",
   razonSocial: "", nombreComercial: "", cuitJuridica: "", tipoSocietario: "", actividad: "",
 
-  // 2. Contacto & Preferencias
   telPrincipal: "", telSecundario: "", whatsapp: "", emailPrincipal: "", emailSecundario: "",
   medioContactoPref: "WhatsApp", horarioContactoPref: "", aceptaComunicacionesComerciales: true,
 
-  // 3. Domicilio
   calle: "", numero: "", piso: "", departamento: "", localidad: "Villa Carlos Paz", provincia: "Córdoba", pais: "Argentina", codigoPostal: "5152",
 
-  // 4. Comercial y Financiero (BCRA). "Desconocido" = todavía no se consultó (no se guarda ningún nivel)
   relaciones: [], situacionBcra: "Desconocido", estaInhibido: false,
 
-  // 5. Búsqueda Compra (Condicional)
   compTipoProp: "", compLocalidades: "Villa Carlos Paz", compBarrios: "", compPresupuestoMin: "", compPresupuestoMax: "", compMoneda: "USD",
   compDorms: "", compBanos: "", compAmbientes: "", compSupMin: "", compSupMax: "", compTerrenoMin: "",
   compEstadoProp: "Indiferente", compAntiguedadMax: "", compExtras: [], compFormasPago: [], compPrioridades: "",
 
-  // 6. Búsqueda Alquilar (Condicional)
   alqTipoProp: "", alqZona: "", alqPresupuesto: "", alqMoneda: "ARS", alqAmbientes: "", alqDorms: "", alqBanos: "",
   alqCochera: false, alqAmoblado: false, alqMascotas: true, alqFechaIngreso: "", alqPlazo: PLAZOS_ALQUILER[0], alqImprescindibles: "", alqDeseables: "",
 
-  // 7. Perfil Cliente (CRM) y Seguimiento
   crmEstado: "Prospecto", crmPrioridad: "Media", crmAgente: "", crmFuente: "WhatsApp",
   segFechaPrimerContacto: hoyISO(),
   segFechaUltimo: "",
@@ -57,31 +44,26 @@ const vacio = () => ({
   historial: []
 });
 
-// Campos numéricos / de fecha del modelo Persona, y campos del formulario que NO viajan tal cual al backend
 const CAMPOS_NUM = new Set(["alqAmbientes", "alqBanos", "alqDorms", "alqPresupuesto", "compAmbientes", "compAntiguedadMax", "compBanos", "compDorms", "compPresupuestoMax", "compPresupuestoMin", "compSupMax", "compSupMin", "compTerrenoMin"]);
 const CAMPOS_FECHA = new Set(["alqFechaIngreso", "fechaNacimiento", "segFechaPrimerContacto", "segFechaProximo", "segFechaUltimo"]);
 const CAMPOS_DOCUMENTO = new Set(["dni", "cuitCuil", "cuitJuridica"]);
-// dni: se guarda en "dniCuit". estaInhibido: lo calcula el servidor según el nivel BCRA. historial: las notas van por otro camino.
 const NO_ENVIAR = new Set(["dni", "estaInhibido", "historial"]);
 
 const sinTexto = (v) => v === undefined || v === null || String(v).trim() === "";
 const esJuridica = (f) => f.tipoCliente !== "Persona humana";
 
-// El backend solo admite estos roles principales; las relaciones del formulario se traducen
 const ROL_POR_RELACION = { Propietario: "Propietario", Comprador: "Comprador", Locatario: "Inquilino", Garante: "Inquilino", Inversor: "Comprador", Interesado: "Comprador", Otro: "Comprador" };
 const rolPrincipalDe = (relaciones = []) => {
   if (relaciones.includes("Propietario")) return "Propietario";
   return ROL_POR_RELACION[relaciones[0]] || "Comprador";
 };
 
-// Nivel numérico (1 a 5) de un texto "Con Problemas (3)"; null si es "Desconocido"
 const nivelBcraDe = (texto) => {
   const m = String(texto || "").match(/\((\d)\)/);
   return m ? parseInt(m[1], 10) : null;
 };
 const textoBcraDe = (estado) => NIVELES_BCRA.find(n => estado != null && n.includes(`(${estado})`)) || "Desconocido";
 
-// Arma el estado del formulario a partir de una persona existente (modo edición)
 const formDesdePersona = (pe) => {
   const base = vacio();
   if (!pe) return base;
@@ -94,25 +76,21 @@ const formDesdePersona = (pe) => {
   base.compFormasPago = Array.isArray(pe.compFormasPago) ? pe.compFormasPago : [];
   if (!PLAZOS_ALQUILER.includes(base.alqPlazo)) base.alqPlazo = PLAZOS_ALQUILER[0];
 
-  // El DNI de una persona humana vive en dniCuit; el de una jurídica es su CUIT
   if (esJuridica(base)) {
     if (!base.cuitJuridica) base.cuitJuridica = pe.dniCuit || "";
   } else {
     base.dni = pe.dniCuit || "";
   }
 
-  // El nivel BCRA sale del número guardado (antes siempre volvía a "Desconocido" al editar)
   base.situacionBcra = textoBcraDe(pe.estadoBcra);
   base.estaInhibido = !!pe.inhibido || (pe.estadoBcra != null && pe.estadoBcra >= 3);
 
-  // Notas guardadas, la más nueva primero
   base.historial = [...(pe.historialNotas || [])]
     .sort((a, b) => (b.idNota || 0) - (a.idNota || 0))
     .map(n => ({ id: n.idNota, fecha: n.fecha, texto: n.texto }));
   return base;
 };
 
-// Convierte el formulario en el JSON que espera el backend (entidad Persona)
 const armarPersona = (f, esNueva) => {
   const p = {};
   for (const [k, v] of Object.entries(f)) {
@@ -146,10 +124,8 @@ const armarPersona = (f, esNueva) => {
     f.localidad,
     f.provincia,
   ].filter(Boolean).join(", ");
-  // "Desconocido" => sin nivel (null). El servidor decide si queda inhibida (nivel 3 o más).
   p.estadoBcra = nivelBcraDe(f.situacionBcra);
   p.rolPrincipal = rolPrincipalDe(f.relaciones);
-  // En el alta, las notas escritas antes de guardar viajan con la ficha
   if (esNueva) {
     p.historialNotas = f.historial.map(n => ({ fecha: n.fecha, texto: n.texto }));
   }
@@ -159,7 +135,6 @@ const armarPersona = (f, esNueva) => {
 const RE_EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const RE_TEL = /^[0-9+()\-\s.]{0,20}$/;
 
-// Devuelve { msg, sec } con el primer problema encontrado (sec = sección del formulario a abrir) o null
 const validarFormulario = (f, payload) => {
   if (esJuridica(f)) {
     if (!payload.nombreCompleto) return { msg: "Completá la razón social (o el nombre comercial).", sec: "identificacion", campo: "razonSocial" };
@@ -202,7 +177,6 @@ function PersonaForm({ personaEditar, onGuardado, onCancelar }) {
 
   const [secciones, setSecciones] = useState(() => ({
     identificacion: true, contacto: false, perfil: false,
-    // al editar se abren las fichas de búsqueda que la persona ya tiene cargadas
     compra: !!personaEditar && (personaEditar.relaciones || []).includes("Comprador"),
     alquiler: !!personaEditar && (personaEditar.relaciones || []).includes("Locatario"),
     crm: false
@@ -213,12 +187,10 @@ function PersonaForm({ personaEditar, onGuardado, onCancelar }) {
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
     let val = type === "checkbox" ? checked : value;
-    // DNI y CUIT/CUIL: solo números (se pueden pegar con guiones o puntos)
     if (CAMPOS_DOCUMENTO.has(name)) val = soloDigitos(val).slice(0, 11);
 
     setErrores(prev => (prev[name] ? { ...prev, [name]: undefined } : prev));
     const updates = { [name]: val };
-    // Regla de negocio: BCRA nivel 3 o más implica cliente inhibido ("Desconocido" no lo es)
     if (name === "situacionBcra") {
       const nivel = nivelBcraDe(val);
       updates.estaInhibido = nivel !== null && nivel >= 3;
@@ -233,7 +205,6 @@ function PersonaForm({ personaEditar, onGuardado, onCancelar }) {
     });
   };
 
-  // Gestiona el array de "Relación" (abre las fichas de búsqueda correspondientes)
   const handleRelacionChange = (relacion, checked) => {
     setForm(prev => {
       const arr = prev.relaciones || [];
@@ -243,7 +214,6 @@ function PersonaForm({ personaEditar, onGuardado, onCancelar }) {
     if (checked && relacion === "Locatario") setSecciones(s => ({ ...s, alquiler: true }));
   };
 
-  // Nota del historial: si la persona ya existe se guarda en el momento; si es un alta, viaja con la ficha
   const agregarNotaHistorial = async () => {
     const texto = nuevaNota.trim();
     if (!texto || guardandoNota) return;
@@ -322,9 +292,6 @@ function PersonaForm({ personaEditar, onGuardado, onCancelar }) {
       <div style={{padding: '30px', backgroundColor: 'var(--color-gris-fondo)'}}>
         <form id="form-persona" onSubmit={handleSubmit} noValidate>
 
-          {/* =========================================================
-              SEC 1: IDENTIFICACIÓN Y DOMICILIO
-          ========================================================= */}
           <div className="accordion-section" style={{backgroundColor: '#fff', borderRadius: '12px', marginBottom: '15px', boxShadow: 'var(--sombra-flat)'}}>
              <AccordionH id="identificacion" title="1. Identificación y Domicilio" icon="fa-user" isOpen={secciones.identificacion} onToggle={toggleSec} />
              {secciones.identificacion && (
@@ -367,9 +334,6 @@ function PersonaForm({ personaEditar, onGuardado, onCancelar }) {
              )}
           </div>
 
-          {/* =========================================================
-              SEC 2: CONTACTO Y PREFERENCIAS
-          ========================================================= */}
           <div className="accordion-section" style={{backgroundColor: '#fff', borderRadius: '12px', marginBottom: '15px', boxShadow: 'var(--sombra-flat)'}}>
              <AccordionH id="contacto" title="2. Datos de Contacto y Comunicación" icon="fa-address-book" isOpen={secciones.contacto} onToggle={toggleSec} />
              {secciones.contacto && (
@@ -394,9 +358,6 @@ function PersonaForm({ personaEditar, onGuardado, onCancelar }) {
              )}
           </div>
 
-          {/* =========================================================
-              SEC 3: PERFIL COMERCIAL Y BCRA (Con Alerta de Inhibición)
-          ========================================================= */}
           <div className="accordion-section" style={{backgroundColor: '#fff', borderRadius: '12px', marginBottom: '15px', boxShadow: 'var(--sombra-flat)'}}>
              <AccordionH id="perfil" title="3. Relación Inmobiliaria y Situación Crediticia (BCRA)" icon="fa-handshake" isOpen={secciones.perfil} onToggle={toggleSec} />
              {secciones.perfil && (
@@ -433,7 +394,6 @@ function PersonaForm({ personaEditar, onGuardado, onCancelar }) {
                      </div>
                   </div>
 
-                  {/* ALERTA MASIVA DE INHIBICIÓN */}
                   {form.estaInhibido && (
                      <div className="animation-fade-in" style={{backgroundColor: '#FFEBEE', color: '#C62828', padding: '20px', borderRadius: '8px', border: '2px solid #E53935', marginTop: '15px', display: 'flex', alignItems: 'center', gap: '15px', boxShadow: '0 4px 10px rgba(229, 57, 53, 0.2)'}}>
                         <i className="fa-solid fa-triangle-exclamation" style={{fontSize: '2.5rem'}}></i>
@@ -448,9 +408,6 @@ function PersonaForm({ personaEditar, onGuardado, onCancelar }) {
              )}
           </div>
 
-          {/* =========================================================
-              SEC 4: PERFIL COMPRADOR (Condicional)
-          ========================================================= */}
           {form.relaciones.includes("Comprador") && (
              <div className="accordion-section animation-fade-in" style={{backgroundColor: '#fff', borderRadius: '12px', marginBottom: '15px', border: '2px solid #81C784', boxShadow: 'var(--sombra-flat)'}}>
                 <AccordionH id="compra" title="4. 📍 Búsqueda Activa: COMPRA" icon="fa-house-circle-check" isOpen={secciones.compra} onToggle={toggleSec} />
@@ -492,9 +449,6 @@ function PersonaForm({ personaEditar, onGuardado, onCancelar }) {
              </div>
           )}
 
-          {/* =========================================================
-              SEC 5: PERFIL LOCATARIO (Alquiler) (Condicional)
-          ========================================================= */}
           {form.relaciones.includes("Locatario") && (
              <div className="accordion-section animation-fade-in" style={{backgroundColor: '#fff', borderRadius: '12px', marginBottom: '15px', border: '2px solid #64B5F6', boxShadow: 'var(--sombra-flat)'}}>
                 <AccordionH id="alquiler" title="5. 📍 Búsqueda Activa: ALQUILER" icon="fa-key" isOpen={secciones.alquiler} onToggle={toggleSec} />
@@ -525,9 +479,6 @@ function PersonaForm({ personaEditar, onGuardado, onCancelar }) {
              </div>
           )}
 
-          {/* =========================================================
-              SEC 6: CRM, SEGUIMIENTO E HISTORIAL
-          ========================================================= */}
           <div className="accordion-section" style={{backgroundColor: '#fff', borderRadius: '12px', marginBottom: '30px', boxShadow: 'var(--sombra-flat)'}}>
              <AccordionH id="crm" title="6. Gestión CRM, Status y Seguimiento" icon="fa-chart-line" isOpen={secciones.crm} onToggle={toggleSec} />
              {secciones.crm && (
@@ -560,7 +511,6 @@ function PersonaForm({ personaEditar, onGuardado, onCancelar }) {
                      <textarea name="segTareasPendientes" value={form.segTareasPendientes} onChange={handleChange} rows="2" placeholder="Ej: Llamar el lunes para confirmar visita a la propiedad ID 142..." style={{backgroundColor: '#FFF3F3', borderColor: '#FFCDD2'}}></textarea>
                   </div>
 
-                  {/* HISTORIAL CRM INTERACTIVO */}
                   <h6 style={{color: 'var(--color-negro)', marginTop: '25px', borderBottom: '1px solid #eee', paddingBottom: '5px'}}><i className="fa-solid fa-list-check" style={{color: 'var(--color-rojo)'}}></i> Historial de Interacciones (Timeline)</h6>
                   
                   <div style={{display: 'flex', gap: '15px', alignItems: 'flex-start', marginBottom: '20px'}}>

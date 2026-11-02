@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 
-/** Se monta una sola vez en la raíz de la app y muestra los avisos de utils/avisos.js */
 export default function Avisos() {
   const [lista, setLista] = useState([]);
 

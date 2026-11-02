@@ -1,11 +1,6 @@
 import { useState } from "react";
 import { createPersona } from "../../services/api";
 
-/**
- * Garantes / fiadores del alquiler anual.
- * Se agregan de a uno (los que hagan falta), se quitan con la ✕ y, si la persona todavía no está
- * cargada, se crea acá mismo sin salir del contrato.
- */
 export default function GarantesContrato({ personas, seleccionados, onChange, onCreada }) {
   const [nuevoAbierto, setNuevoAbierto] = useState(false);
   const [nuevo, setNuevo] = useState({ nombreCompleto: "", dniCuit: "", telefono: "", email: "" });

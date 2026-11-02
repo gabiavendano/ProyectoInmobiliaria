@@ -52,13 +52,7 @@ public class UsuarioAutenticacionService {
         repo.deleteById(id);
     }
 
-    /**
-     * Busca al usuario por email; si no existe lo crea SIEMPRE con rol CLIENTE.
-     * El rol nunca se toma de datos externos (Firebase/Firestore): para subir
-     * de rol hay que hacerlo desde la base o con un ADMIN.
-     */
     public UsuarioAutenticacion obtenerOCrearDesdeFirebase(String email, String nombreOriginal) {
-        // El nombre viene de Google/Firebase: no se rechaza, pero se le sacan < > y caracteres de control
         String nombre = nombreOriginal == null ? null : nombreOriginal.replaceAll("[<>\\p{Cntrl}]", "").trim();
         if (email == null || email.isBlank()) {
             throw new IllegalArgumentException("El token de Firebase no trae email.");
@@ -76,7 +70,7 @@ public class UsuarioAutenticacionService {
         String base = (nombre != null && !nombre.isBlank()) ? nombre : email.split("@")[0];
         UsuarioAutenticacion u = new UsuarioAutenticacion();
         u.setUsername(email);
-        u.setPassword("");   // sin contraseña local: entra solo vía Firebase
+        u.setPassword("");
         u.setNombreCompleto(base);
         u.setIniciales(iniciales(base));
         u.setRol(UsuarioAutenticacion.Rol.CLIENTE);

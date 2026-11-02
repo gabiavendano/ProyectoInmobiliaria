@@ -45,7 +45,6 @@ public class MovimientoFinancieroService {
     public static final java.util.Set<String> TIPOS = java.util.Set.of("Ingreso", "Egreso", "Transferencia");
     public static final java.util.Set<String> ESTADOS = java.util.Set.of("Completado", "Pendiente de Pago", "Programado", "Anulado");
 
-    /** Valida y normaliza un movimiento antes de guardarlo. */
     public void validar(MovimientoFinanciero m) {
         if (m.getTipo() == null || !TIPOS.contains(m.getTipo()))
             throw new IllegalArgumentException("El tipo de movimiento debe ser Ingreso, Egreso o Transferencia.");
@@ -71,7 +70,6 @@ public class MovimientoFinancieroService {
         return repo.save(m);
     }
 
-    /** Los movimientos no se borran (registro contable): se anulan. */
     public MovimientoFinanciero anular(Integer id, String motivo) {
         MovimientoFinanciero m = detalleMovimiento(id);
         if (m.getOrigen() != null && !"Manual".equals(m.getOrigen()))
@@ -86,7 +84,6 @@ public class MovimientoFinancieroService {
         return repo.save(m);
     }
 
-    /** Edición de un movimiento cargado a mano. */
     public MovimientoFinanciero editar(Integer id, MovimientoFinanciero datos) {
         MovimientoFinanciero m = detalleMovimiento(id);
         if (m.getOrigen() != null && !"Manual".equals(m.getOrigen()))
@@ -155,7 +152,6 @@ public class MovimientoFinancieroService {
         return repo.save(m);
     }
 
-
     public Optional<MovimientoFinanciero> buscarPorId(Integer id) {
         return repo.findById(id);
     }
@@ -193,7 +189,6 @@ public class MovimientoFinancieroService {
     }
 
     public Map<String, Object> totalesPorPeriodo(String mesAno) {
-        // mesAno llega como "2026-09" (formato de YearMonth); no hay que agregarle "-01"
         YearMonth ym;
         try {
             ym = YearMonth.parse(mesAno);
@@ -223,7 +218,6 @@ public class MovimientoFinancieroService {
         sb.append("Fecha,Tipo,Concepto,Monto,Moneda,MedioPago,Estado,Observaciones\n");
         for (MovimientoFinanciero m : movs) {
             String concepto = m.getConceptoIngreso() != null ? m.getConceptoIngreso() : m.getConceptoEgreso();
-            // Locale.ROOT → siempre punto decimal (con el locale de Argentina saldría coma y rompería el CSV)
             String monto = m.getMonto() != null ? String.format(java.util.Locale.ROOT, "%.2f", m.getMonto()) : "";
             sb.append(csv(m.getFecha())).append(',')
               .append(csv(m.getTipo())).append(',')
@@ -237,7 +231,6 @@ public class MovimientoFinancieroService {
         return sb.toString();
     }
 
-    /** Escapa un valor para CSV (comillas, comas, saltos de línea) y neutraliza fórmulas de Excel (=,+,-,@). */
     private static String csv(Object valor) {
         if (valor == null) return "";
         String t = valor.toString();

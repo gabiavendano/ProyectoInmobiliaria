@@ -17,7 +17,6 @@ public class ContratoOperacion {
     @Column(name = "id_operacion")
     private Integer idOperacion;
 
-    // ── PARTES ─────────────────────────────────────────────────────
     @ManyToOne
     @JoinColumn(name = "id_propiedad", nullable = false)
     private Propiedad propiedad;
@@ -30,7 +29,6 @@ public class ContratoOperacion {
     @JoinColumn(name = "id_comprador_inquilino", nullable = false)
     private Persona compradorInquilino;
 
-    // ── TIPO / ESTADO / FECHAS ─────────────────────────────────────
     @Enumerated(EnumType.STRING)
     @Column(name = "tipo_contrato", nullable = false)
     private TipoContrato tipoContrato;
@@ -57,7 +55,6 @@ public class ContratoOperacion {
     @Column(name = "usuario_responsable", length = 255)
     private String usuarioResponsable;
 
-    // ── IDENTIFICACION CORREDOR (Art. 32, 36 Ley 25.028) ──────────
     @Column(name = "matricula_corredor", length = 255)
     private String matriculaCorredor;
 
@@ -70,7 +67,6 @@ public class ContratoOperacion {
     @Column(name = "profesion_corredor", length = 255)
     private String profesionCorredor;
 
-    // ── CONDICIONES GENERALES ──────────────────────────────────────
     @Column(name = "monto_total_operacion", precision = 12, scale = 2)
     private BigDecimal montoTotalOperacion;
 
@@ -85,16 +81,15 @@ public class ContratoOperacion {
     @Column(name = "frecuencia_ajuste_meses")
     private Integer frecuenciaAjusteMeses;
 
-    // El formulario envía "interesMoraDiario": sin el alias la tasa de mora nunca se guardaba (quedaba en 0)
     @com.fasterxml.jackson.annotation.JsonAlias("interesMoraDiario")
     @Column(name = "interes_mora_diario", precision = 5, scale = 4)
     private BigDecimal interestMoraDiario = BigDecimal.ZERO;
 
     @Column(name = "porcentaje_comision_vendedor", precision = 4, scale = 2)
-    private BigDecimal porcentajeComisionVendedor;   // en desuso: los porcentajes reales están en honParteAPorcentaje / honParteBPorcentaje
+    private BigDecimal porcentajeComisionVendedor;
 
     @Column(name = "porcentaje_comision_comprador", precision = 4, scale = 2)
-    private BigDecimal porcentajeComisionComprador;  // en desuso
+    private BigDecimal porcentajeComisionComprador;
 
     @Column(name = "es_co_corretaje")
     private Boolean esCoCorretaje = false;
@@ -103,7 +98,6 @@ public class ContratoOperacion {
     @JoinColumn(name = "id_inmobiliaria_colega")
     private Persona inmobiliariaColega;
 
-    // ── TIRAS DE COMPRADORES / VENDEDORES (selects multiples) ──────
     @ElementCollection
     @CollectionTable(name = "Contrato_Vendedores", joinColumns = @JoinColumn(name = "id_operacion"))
     @Column(name = "id_vendedor")
@@ -119,7 +113,6 @@ public class ContratoOperacion {
     @Column(name = "id_garante")
     private List<Integer> garantesAdicionales = new ArrayList<>();
 
-    // ── VENTA ──────────────────────────────────────────────────────
     @Column(name = "ven_precio", precision = 12, scale = 2)
     private BigDecimal venPrecio;
 
@@ -148,7 +141,6 @@ public class ContratoOperacion {
     @Column(name = "ven_escribano", length = 255)
     private String venEscribano;
 
-    // ── PERMUTA ────────────────────────────────────────────────────
     @Column(name = "per_bienes_a", length = 500)
     private String perBienesA;
 
@@ -165,11 +157,9 @@ public class ContratoOperacion {
     @Column(name = "per_quien_paga_diferencia", length = 255)
     private String perQuienPagaDiferencia = "Parte A";
 
-    /** Propiedad (ya cargada en el sistema) que entrega la Parte B. Opcional: si entrega otro bien se describe en perBienesB. */
     @Column(name = "per_propiedad_b_id")
     private Integer perPropiedadBId;
 
-    // ── ALQUILER ANUAL ─────────────────────────────────────────────
     @Column(name = "alq_fecha_inicio")
     private LocalDate alqFechaInicio;
 
@@ -192,18 +182,15 @@ public class ContratoOperacion {
     @Column(name = "alq_frecuencia_ajuste", length = 20)
     private String alqFrecuenciaAjuste = "Trimestral";
 
-    /** Día del mes en que vence el pago del alquiler (1–28). Por defecto el 10. */
     @Column(name = "alq_dia_vencimiento")
     private Integer alqDiaVencimiento = 10;
 
-    /** Honorarios de administración (% sobre el alquiler cobrado) pactados en este contrato. Por defecto 10. */
     @Column(name = "alq_porcentaje_administracion", precision = 5, scale = 2)
     private BigDecimal alqPorcentajeAdministracion = new BigDecimal("10.00");
 
     @Column(name = "alq_monto_deposito", precision = 12, scale = 2)
     private BigDecimal alqMontoDeposito;
 
-    // ── ALQUILER TEMPORARIO ─────────────────────────────────────────
     @Column(name = "temp_check_in")
     private LocalDate tempCheckIn;
 
@@ -223,34 +210,27 @@ public class ContratoOperacion {
     @Column(name = "temp_moneda")
     private Moneda tempMoneda;
 
-    /** Seña / reserva como porcentaje (0 a 100) del precio total de la estadía. Es el dato que se carga. */
     @Column(name = "temp_senia_porcentaje", precision = 5, scale = 2)
     private BigDecimal tempSeniaPorcentaje;
 
-    /** Seña / reserva en dinero (se calcula sola: precio total × porcentaje) y se descuenta del saldo a cobrar. */
     @Column(name = "temp_senia", precision = 12, scale = 2)
     private BigDecimal tempSenia;
 
-    /** Depósito reembolsable en garantía (no forma parte del precio). */
     @Column(name = "temp_deposito", precision = 12, scale = 2)
     private BigDecimal tempDeposito;
 
-    /** Día en que se cobró la seña / reserva (null = todavía no registrada). */
     @Column(name = "temp_senia_cobrada_fecha")
     private LocalDate tempSeniaCobradaFecha;
 
-    /** Día en que se cobró el saldo de la estadía (null = todavía no registrado). */
     @Column(name = "temp_saldo_cobrado_fecha")
     private LocalDate tempSaldoCobradoFecha;
 
-    // ── HONORARIOS (transversal) ────────────────────────────────────
     @Column(name = "hon_moneda", length = 10)
     private String honMoneda = "ARS";
 
     @Column(name = "hon_monto_total", precision = 12, scale = 2)
     private BigDecimal honMontoTotal;
 
-    // Parte A (vendedor/locador)
     @Column(name = "hon_parte_a_monto", precision = 12, scale = 2)
     private BigDecimal honParteAMonto;
 
@@ -260,7 +240,6 @@ public class ContratoOperacion {
     @Column(name = "hon_parte_a_forma_pago", length = 255)
     private String honParteAFormaPago = "Efectivo";
 
-    // Parte B (comprador/locatario)
     @Column(name = "hon_parte_b_monto", precision = 12, scale = 2)
     private BigDecimal honParteBMonto;
 
@@ -270,16 +249,12 @@ public class ContratoOperacion {
     @Column(name = "hon_parte_b_forma_pago", length = 255)
     private String honParteBFormaPago = "Efectivo";
 
-    // ── Honorarios: porcentaje aplicado, base de cálculo y cobranza ──
-    /** Importe sobre el que se calculó el porcentaje (precio de venta, total del contrato de alquiler, etc.). */
     @Column(name = "hon_base_calculo", precision = 14, scale = 2)
     private BigDecimal honBaseCalculo;
 
-    /** Texto de la escala aplicada (ej.: "Ley 9.445 art. 25 · Venta 3 % + 3 %"). */
     @Column(name = "hon_escala", length = 500)
     private String honEscala;
 
-    /** true si alguien cambió a mano los porcentajes o montos que propone la escala. */
     @Column(name = "hon_editado_manual")
     private Boolean honEditadoManual = false;
 
@@ -313,11 +288,9 @@ public class ContratoOperacion {
     @Column(name = "hon_parte_b_fecha_emision")
     private LocalDate honParteBFechaEmision;
 
-    /** Porcentaje de los honorarios totales que le corresponde a la inmobiliaria colega (solo co-corretaje). */
     @Column(name = "hon_colega_porcentaje", precision = 5, scale = 2)
     private BigDecimal honColegaPorcentaje;
 
-    // ── CO-CORRETAJE ────────────────────────────────────────────────
     @Column(name = "co_nombre", length = 255)
     private String coNombre;
 
@@ -327,7 +300,6 @@ public class ContratoOperacion {
     @Column(name = "co_intervencion", length = 255)
     private String coIntervencion = "Representa Comprador";
 
-    // ── VERIFICACIONES OBLIGATORIAS (Art. 36 Ley 25.028) ───────────
     @Column(name = "cert_dominio_inmueble", length = 500)
     private String certDominioInmueble;
 
@@ -355,11 +327,9 @@ public class ContratoOperacion {
     @Column(name = "identidades_checadas", length = 500)
     private String identidadesChecadas;
 
-    // ── DOCUMENTOS ──────────────────────────────────────────────────
     @OneToMany(mappedBy = "contrato", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<DocumentoAdjunto> documentos = new ArrayList<>();
 
-    // ── ENUMS ───────────────────────────────────────────────────────
     public enum TipoContrato { Locacion, Compraventa, Permuta }
     public enum Moneda { ARS, USD, EUR }
     public enum IndiceAjuste { IPC, ICL, Ninguno }

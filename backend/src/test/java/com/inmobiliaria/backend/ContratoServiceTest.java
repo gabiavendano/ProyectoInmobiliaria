@@ -22,10 +22,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-/**
- * Tests de ContratoService — valida las reglas de negocio
- * y las validaciones legales (DNU 70/2023, BCRA, inhibidos, legajos).
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ContratoServiceTest {
@@ -65,13 +61,10 @@ class ContratoServiceTest {
         comprador.setInhibido(false);
         comprador.setRolPrincipal(Persona.RolPrincipal.Inquilino);
 
-        // El vendedor del contrato es siempre el propietario actual de la ficha
         propiedad.setPropietarioActual(vendedor);
         when(propiedadRepo.findById(1)).thenReturn(Optional.of(propiedad));
         when(contratoRepo.findAll()).thenReturn(List.of());
     }
-
-    // ── CREACIÓN: ARS con ICL ──────────────────────────────────────────────
 
     @Test
     void crearContrato_ARS_con_ICL_y_frecuencia_DeberiaExito() {
@@ -100,11 +93,8 @@ class ContratoServiceTest {
         assertEquals(3, resultado.getFrecuenciaAjusteMeses());
     }
 
-    // ── CREACIÓN: ARS sin índice ─────────────────────────────────────────
-
     @Test
     void crearContrato_ARS_sin_indice_es_monto_fijo_y_se_acepta() {
-        // Desde el DNU 70/2023 el ajuste se pacta libremente: "sin ajuste" (monto fijo) es válido
         ContratoOperacion contrato = new ContratoOperacion();
         contrato.setPropiedad(propiedad);
         contrato.setVendedorPropietario(vendedor);
@@ -194,8 +184,6 @@ class ContratoServiceTest {
         assertTrue(ex.getMessage().contains("garante"));
     }
 
-    // ── CREACIÓN: ARS sin frecuencia ───────────────────────────────────────
-
     @Test
     void crearContrato_ARS_con_indice_pero_sin_frecuencia_DeberiaFallar() {
         ContratoOperacion contrato = new ContratoOperacion();
@@ -208,7 +196,7 @@ class ContratoServiceTest {
         contrato.setMontoTotalOperacion(new BigDecimal("500000"));
         contrato.setMonedaOperacion(ContratoOperacion.Moneda.ARS);
         contrato.setIndiceAjuste(ContratoOperacion.IndiceAjuste.IPC);
-        contrato.setFrecuenciaAjusteMeses(null);   // ← falta frecuencia
+        contrato.setFrecuenciaAjusteMeses(null);
 
         when(contratoRepo.save(any())).thenReturn(contrato);
 
@@ -218,8 +206,6 @@ class ContratoServiceTest {
         assertTrue(ex.getMessage().contains("DNU 70/2023") ||
                    ex.getMessage().contains("frecuencia"));
     }
-
-    // ── CREACIÓN: USD (sin índice ni frecuencia) ─────────────────────────
 
     @Test
     void crearContrato_USD_sin_indiceNiFrecuencia_DeberiaExito() {
@@ -247,17 +233,14 @@ class ContratoServiceTest {
         assertNull(resultado.getFrecuenciaAjusteMeses());
     }
 
-    // ── VALIDACIÓN: BCRA >= 2 ────────────────────────────────────────────
-
     @Test
     void crearContrato_comprador_con_BCRA_2_DeberiaFallar() {
-        // contratoARSSinIndice(conBcrra2());  // ← eliminado: helper no implementado
 
         Persona compradorConRiesgo = new Persona();
         compradorConRiesgo.setIdPersona(2);
         compradorConRiesgo.setNombreCompleto("Fulano Riesgo");
         compradorConRiesgo.setDniCuit("23456789");
-        compradorConRiesgo.setEstadoBcra(2);   // ← Riesgo
+        compradorConRiesgo.setEstadoBcra(2);
         compradorConRiesgo.setInhibido(false);
         compradorConRiesgo.setRolPrincipal(Persona.RolPrincipal.Inquilino);
 
@@ -282,12 +265,8 @@ class ContratoServiceTest {
         assertTrue(ex.getMessage().contains("BCRA") || ex.getMessage().contains("RIESGO"));
     }
 
-    // helper
     private void contratoARSSinIndice(Persona comprador) {
-        // no se usa, solo referencia del patrón
     }
-
-    // ── VALIDACIÓN: Persona inhibida ──────────────────────────────────────
 
     @Test
     void crearContrato_comprador_inhibido_DeberiaFallar() {
@@ -296,7 +275,7 @@ class ContratoServiceTest {
         compradorInhibido.setNombreCompleto("Fulano Inhibido");
         compradorInhibido.setDniCuit("23456789");
         compradorInhibido.setEstadoBcra(1);
-        compradorInhibido.setInhibido(true);   // ← Inhibido
+        compradorInhibido.setInhibido(true);
 
         doThrow(new IllegalStateException("RIESGO LEGAL: inhibido judicialmente"))
             .when(auditoria).validarNoInhibido(2);
@@ -320,14 +299,12 @@ class ContratoServiceTest {
                    ex.getMessage().contains("LEGAL"));
     }
 
-    // ── VALIDACIÓN: Propiedad sin escritura ──────────────────────────────
-
     @Test
     void crearContrato_propiedad_sin_escritura_DeberiaFallar() {
         Propiedad sinEscritura = new Propiedad();
         sinEscritura.setIdPropiedad(1);
         sinEscritura.setTitulo("Propiedad sin legajo");
-        sinEscritura.setLinkEscrituraPdf(null);     // ← sin escritura
+        sinEscritura.setLinkEscrituraPdf(null);
         sinEscritura.setLinkInformeDominioPdf("https://ejemplo.com/dominio.pdf");
         sinEscritura.setEstadoPropiedad(Propiedad.EstadoPropiedad.Disponible);
         sinEscritura.setPropietarioActual(vendedor);
@@ -354,8 +331,6 @@ class ContratoServiceTest {
         assertTrue(ex.getMessage().contains("LEGAJO") || ex.getMessage().contains("escritura"));
     }
 
-    // ── HONORARIOS (Ley 9.445): coherencia de estados y total calculado por el servidor ──
-
     private ContratoOperacion ventaConHonorarios() {
         ContratoOperacion c = new ContratoOperacion();
         c.setPropiedad(propiedad);
@@ -374,10 +349,10 @@ class ContratoServiceTest {
     @Test
     void honorarios_el_total_lo_calcula_el_servidor_y_no_cuenta_partes_anuladas() {
         ContratoOperacion c = ventaConHonorarios();
-        c.setHonMontoTotal(new BigDecimal("999999"));           // un total inventado desde afuera se corrige
+        c.setHonMontoTotal(new BigDecimal("999999"));
         assertEquals(0, new BigDecimal("6000.00").compareTo(service.crearContrato(c).getHonMontoTotal()));
 
-        propiedad.setEstadoPropiedad(Propiedad.EstadoPropiedad.Disponible);   // el primer contrato la dejó Reservada
+        propiedad.setEstadoPropiedad(Propiedad.EstadoPropiedad.Disponible);
         ContratoOperacion c2 = ventaConHonorarios();
         c2.setHonParteBEstado("Anulado");
         assertEquals(0, new BigDecimal("3000.00").compareTo(service.crearContrato(c2).getHonMontoTotal()));
@@ -422,8 +397,6 @@ class ContratoServiceTest {
         assertThrows(IllegalArgumentException.class, () -> service.crearContrato(c));
     }
 
-    // ── LISTAR ──────────────────────────────────────────────────────────────
-
     @Test
     void listarTodos_DeberiaRetornarListaVacia() {
         when(contratoRepo.findAll()).thenReturn(List.of());
@@ -451,8 +424,6 @@ class ContratoServiceTest {
         Optional<ContratoOperacion> resultado = service.buscarPorId(999);
         assertFalse(resultado.isPresent());
     }
-
-    // ── PERMUTA ─────────────────────────────────────────────────────────────
 
     private ContratoOperacion permutaBase() {
         ContratoOperacion c = new ContratoOperacion();
@@ -514,8 +485,8 @@ class ContratoServiceTest {
         when(contratoRepo.findById(any())).thenReturn(Optional.of(r));
         r.setEstadoContrato(ContratoOperacion.EstadoContrato.Vigente);
         service.cerrarPermuta(1);
-        assertEquals(2, propiedad.getPropietarioActual().getIdPersona());   // A pasó a la Parte B
-        assertEquals(1, b.getPropietarioActual().getIdPersona());           // B pasó a la Parte A
+        assertEquals(2, propiedad.getPropietarioActual().getIdPersona());
+        assertEquals(1, b.getPropietarioActual().getIdPersona());
         assertEquals(ContratoOperacion.EstadoContrato.Finalizado, r.getEstadoContrato());
     }
 
@@ -525,7 +496,7 @@ class ContratoServiceTest {
         ajena.setIdPropiedad(8);
         ajena.setTitulo("Casa ajena");
         ajena.setEstadoPropiedad(Propiedad.EstadoPropiedad.Disponible);
-        ajena.setPropietarioActual(vendedor);   // no es de la Parte B
+        ajena.setPropietarioActual(vendedor);
         when(propiedadRepo.findById(8)).thenReturn(Optional.of(ajena));
 
         ContratoOperacion c = permutaBase();
@@ -533,8 +504,6 @@ class ContratoServiceTest {
         IllegalStateException ex = assertThrows(IllegalStateException.class, () -> service.crearContrato(c));
         assertTrue(ex.getMessage().contains("Parte B"));
     }
-
-    // ── ALQUILER TEMPORARIO ─────────────────────────────────────────────────
 
     private ContratoOperacion temporario(LocalDate in, LocalDate out) {
         ContratoOperacion c = new ContratoOperacion();
@@ -563,7 +532,7 @@ class ContratoServiceTest {
         assertEquals(0, new BigDecimal("200000").compareTo(r.getMontoTotalOperacion()));
         assertEquals(in, r.getFechaInicio());
         assertEquals(in.plusDays(4), r.getFechaFin());
-        assertEquals(Propiedad.EstadoPropiedad.Disponible, propiedad.getEstadoPropiedad());   // sigue libre para otras fechas
+        assertEquals(Propiedad.EstadoPropiedad.Disponible, propiedad.getEstadoPropiedad());
     }
 
     @Test
@@ -594,7 +563,7 @@ class ContratoServiceTest {
     @Test
     void crearTemporario_con_senia_mayor_al_total_DeberiaFallar() {
         LocalDate in = LocalDate.now().plusDays(10);
-        ContratoOperacion c = temporario(in, in.plusDays(2));   // total 100000
+        ContratoOperacion c = temporario(in, in.plusDays(2));
         c.setTempSenia(new BigDecimal("150000"));
         assertThrows(IllegalArgumentException.class, () -> service.crearContrato(c));
     }
@@ -633,8 +602,6 @@ class ContratoServiceTest {
         assertTrue(ex.getMessage().contains("estadía temporaria"));
     }
 
-    // ── CALENDARIO DE DISPONIBILIDAD ────────────────────────────────────────
-
     @Test
     void ocupacionTemporaria_devuelve_solo_estadias_vigentes_futuras_sin_datos_personales() {
         LocalDate hoy = LocalDate.now();
@@ -655,13 +622,13 @@ class ContratoServiceTest {
         var publica = service.ocupacionTemporaria(1, false, null);
         assertEquals(1, publica.size());
         assertEquals(hoy.plusDays(5).toString(), publica.get(0).get("desde"));
-        assertFalse(publica.get(0).containsKey("idOperacion"));      // la vista pública no expone ids ni personas
+        assertFalse(publica.get(0).containsKey("idOperacion"));
 
         var interna = service.ocupacionTemporaria(1, true, null);
-        assertEquals(2, interna.size());                              // vigente + borrador, ordenadas por fecha
+        assertEquals(2, interna.size());
         assertEquals("Borrador", interna.get(1).get("estado"));
 
-        var sinPropia = service.ocupacionTemporaria(1, true, 1);      // al editar una estadía no se cuenta a sí misma
+        var sinPropia = service.ocupacionTemporaria(1, true, 1);
         assertEquals(1, sinPropia.size());
     }
 }

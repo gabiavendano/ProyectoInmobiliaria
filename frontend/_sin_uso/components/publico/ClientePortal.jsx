@@ -1,6 +1,3 @@
-// src/components/publico/ClientePortal.jsx
-// Portal completo para clientes logueados: Mapa + Favoritos + WhatsApp + Filtros
-// Este es el destino cuando un cliente inicia sesión desde la PaginaDeAcceso
 import React, { useState, useEffect, useRef } from 'react';
 import { fotosPublicas } from '../../utils/fotos';
 import { etiquetaOperacion, etiquetaTipo, TIPOS_INMUEBLE } from '../../utils/propiedad';
@@ -9,11 +6,9 @@ import { getPropiedadesPublicas, getFavoritos, agregarFavorito, quitarFavorito }
 
 const WHATSAPP_NUM = "5493541557179";
 
-// ── Iconos de Leaflet (para que no haya advertencias) ──
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 
-// Corregir la ruta de iconos por defecto de Leaflet en bundlers
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
     iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
@@ -23,7 +18,7 @@ L.Icon.Default.mergeOptions({
 
 export default function ClientePortal({ usuario = { nombre: '', username: '' }, onLogout }) {
     const [isLoginModalOpen, setLoginModalOpen] = useState(false);
-    const [view, setView] = useState('map'); // 'map' o 'list'
+    const [view, setView] = useState('map');
     const [previousView, setPreviousView] = useState('map');
     const [showFavPanel, setShowFavPanel] = useState(false);
     const [expandedFilters, setExpandedFilters] = useState(false);
@@ -61,7 +56,6 @@ export default function ClientePortal({ usuario = { nombre: '', username: '' }, 
     const [filteredProps, setFilteredProps] = useState([]);
     const [favorites, setFavorites] = useState(() => JSON.parse(localStorage.getItem('delcastillo_favorites_v2')) || []);
 
-    // ── Login modal handler ──
     const handleLoginSubmit = async (e) => {
         e.preventDefault();
         setLoginError("");
@@ -72,9 +66,8 @@ export default function ClientePortal({ usuario = { nombre: '', username: '' }, 
                 const data = res.data;
                 setToken(data.token);
                 localStorage.setItem('inmobiliaria_token', data.token);
-                // Si el login devolvió rol CLIENTE, cerramos modal y seguimos
                 setLoginModalOpen(false);
-                window.location.reload(); // Recargar para asegurar el estado
+                window.location.reload();
             } else {
                 setLoginError(res.data?.error || "Credenciales inválidas");
             }
@@ -85,7 +78,6 @@ export default function ClientePortal({ usuario = { nombre: '', username: '' }, 
         }
     };
 
-    // ── Carga de propiedades desde API real ──
     useEffect(() => {
         const cargar = async () => {
             try {
@@ -127,7 +119,6 @@ export default function ClientePortal({ usuario = { nombre: '', username: '' }, 
                     }));
                     setPropiedades(formatted);
                 } else {
-                    // Si hay error, usar datos hardcodeados como fallback
                     cargarDatosHardcoded();
                 }
             } catch (e) {
@@ -139,7 +130,6 @@ export default function ClientePortal({ usuario = { nombre: '', username: '' }, 
     }, []);
 
     const cargarDatosHardcoded = () => {
-        // Fallback con datos por defecto del MapaInteractivo
         setPropiedades([
             { id: 1, operation: "Venta", propertyType: "Casa", zone: "Centro", lat: -31.4180, lng: -64.4990, showExactLocation: true, title: "Exclusivo Chalet Céntrico de Categoría", priceStr: "U$S 120.000", priceNum: 120000, beds: 3, baths: 2, sqft: 180, agent: "Lic. Avendaño", amenities: ["Pileta","Cochera","Asador","Gas Natural"], imgs: ["https://images.unsplash.com/photo-1600596542815-ffad4c1539a9"] },
             { id: 2, operation: "Alquiler Temporario", propertyType: "Departamento", zone: "Costa Azul", lat: -31.4050, lng: -64.4800, showExactLocation: false, title: "Departamento Premium Frente al Lago", priceStr: "$ 55.000 / día", priceNum: 55000, beds: 2, baths: 1, sqft: 75, agent: "Martillero Flores", amenities: ["Pileta","Cochera","Vista al Lago","Amoblado"], imgs: ["https://images.unsplash.com/photo-1502672260266-1c1f5523a5d1"] },
@@ -148,7 +138,6 @@ export default function ClientePortal({ usuario = { nombre: '', username: '' }, 
         ]);
     };
 
-    // ── Filtrado ──
     useEffect(() => {
         const resultado = propiedades.filter(p => {
             if (filters.op !== 'all' && p.operation !== filters.op) return false;
@@ -170,7 +159,6 @@ export default function ClientePortal({ usuario = { nombre: '', username: '' }, 
         setFilteredProps(resultado);
     }, [propiedades, filters, sortMethod]);
 
-    // ── Favoritos ──
     const isFav = (id) => favorites.includes(id);
     const toggleFav = (id, e) => {
         e.stopPropagation();
@@ -181,7 +169,6 @@ export default function ClientePortal({ usuario = { nombre: '', username: '' }, 
         localStorage.setItem('delcastillo_favorites_v2', JSON.stringify(newFavs));
     };
 
-    // ── Handler de marca para mapa ──
     const handleMarkerClick = (prop) => {
         setSidebarProp(prop);
         setMainImageIdx(0);
@@ -189,7 +176,6 @@ export default function ClientePortal({ usuario = { nombre: '', username: '' }, 
 
     return (
         <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-            {/* ── Header ── */}
             <header style={{ background: '#1a1a2e', color: 'white', padding: '0 30px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: '64px', boxShadow: '0 2px 20px rgba(0,0,0,0.2)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
                     <img src="/Logo Inmobiliaria.jpg" alt="Logo" style={{ height: '40px' }} />
@@ -201,7 +187,6 @@ export default function ClientePortal({ usuario = { nombre: '', username: '' }, 
                     </span>}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    {/* Toggle vista */}
                     <div style={{ display: 'flex', gap: '4px', background: 'rgba(255,255,255,0.1)', borderRadius: '8px', padding: '3px' }}>
                         <button
                             onClick={() => setView('map')}
@@ -233,7 +218,6 @@ export default function ClientePortal({ usuario = { nombre: '', username: '' }, 
                         </button>
                     </div>
 
-                    {/* Favoritos */}
                     <button
                         onClick={() => setShowFavPanel(!showFavPanel)}
                         style={{
@@ -262,7 +246,6 @@ export default function ClientePortal({ usuario = { nombre: '', username: '' }, 
                         )}
                     </button>
 
-                    {/* Botón de perfil (dropdown) */}
                     <div style={{ position: 'relative' }}>
                         <button
                             onClick={() => setShowProfileDropdown(!showProfileDropdown)}
@@ -343,12 +326,9 @@ export default function ClientePortal({ usuario = { nombre: '', username: '' }, 
                 </div>
             </header>
 
-            {/* ── Main Content ── */}
             <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
-                {/* Sidebar izquierda (listado de propiedades) */}
                 {(view === 'list' || sidebarProp) && (
                     <div style={{ width: '380px', background: 'white', overflowY: 'auto', flexShrink: 0 }} className="sidebar">
-                        {/* Filtros */}
                         <div style={{ padding: '15px 20px', borderBottom: '1px solid #eee' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
                                 <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#555' }}>
@@ -406,7 +386,6 @@ export default function ClientePortal({ usuario = { nombre: '', username: '' }, 
                             )}
                         </div>
 
-                        {/* Lista de propiedades filtradas */}
                         <div style={{ padding: '15px 20px' }}>
                             <p style={{ fontSize: '0.8rem', color: '#888', marginBottom: '12px' }}>
                                 {filteredProps.length} propiedades encontradas
@@ -462,14 +441,11 @@ export default function ClientePortal({ usuario = { nombre: '', username: '' }, 
                     </div>
                 )}
 
-                {/* Mapa (ocupa el resto) */}
                 <div style={{ flex: 1, position: 'relative', minHeight: 0 }}>
-                    {/* Mapa */}
                     <div id="map-container" style={{ width: '100%', height: '100%' }}></div>
                 </div>
             </div>
 
-            {/* ── Panel de favoritos (overlay) ── */}
             {showFavPanel && (
                 <div style={{
                     position: 'fixed', top: 0, right: 0, bottom: 0, width: '350px',
@@ -525,7 +501,6 @@ export default function ClientePortal({ usuario = { nombre: '', username: '' }, 
                 </div>
             )}
 
-            {/* ── Modal de login ── */}
             {isLoginModalOpen && (
                 <div style={{
                     position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
@@ -566,7 +541,6 @@ export default function ClientePortal({ usuario = { nombre: '', username: '' }, 
                 </div>
             )}
 
-            {/* ── Modal de perfil de cliente ── */}
             {showProfileModal && (
                 <div style={{
                     position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
@@ -609,7 +583,6 @@ export default function ClientePortal({ usuario = { nombre: '', username: '' }, 
                         <form onSubmit={async (e) => {
                             e.preventDefault();
                             try {
-                                // Guardar datos del perfil en localStorage
                                 const perfilCompleto = {
                                     ...profileData,
                                     apellido: profileData.apellido,
@@ -618,7 +591,6 @@ export default function ClientePortal({ usuario = { nombre: '', username: '' }, 
                                 };
                                 localStorage.setItem('cliente_perfil', JSON.stringify(perfilCompleto));
 
-                                // Actualizar nombre en backend
                                 const res = await fetch(`${BASE_API}/auth/me`, {
                                     method: 'PUT',
                                     headers: {
@@ -670,7 +642,6 @@ export default function ClientePortal({ usuario = { nombre: '', username: '' }, 
                 </div>
             )}
 
-            {/* ── Footer ── */}
             <footer style={{ background: '#1a1a2e', color: '#a8b5c8', padding: '15px 30px', textAlign: 'center', fontSize: '0.8rem' }}>
                 <p>Inmobiliaria Del Castillo — Villa Carlos Paz, Córdoba, Argentina</p>
                 <p style={{ marginTop: '5px' }}>
@@ -690,7 +661,6 @@ export default function ClientePortal({ usuario = { nombre: '', username: '' }, 
     );
 }
 
-// Helper para link de WhatsApp
 function whatsappLink(prop) {
     const text = `Hola, me interesa el inmueble "${prop.title}" (${prop.operation} a ${prop.priceStr}) en ${prop.zone}. ¿Podría brindarme más detalles?`;
     return `https://wa.me/${WHATSAPP_NUM}?text=${encodeURIComponent(text)}`;

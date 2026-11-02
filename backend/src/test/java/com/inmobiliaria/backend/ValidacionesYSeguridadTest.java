@@ -25,12 +25,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** Validaciones de Persona y Propiedad (DNI/CUIT, borrado y baja) y límite de intentos de login. */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ValidacionesYSeguridadTest {
 
-    // ── Persona ───────────────────────────────────────────────────────────
     @Mock private PersonaRepository personaRepo;
     @Mock private NotaPersonaRepository notaRepo;
     @Mock private PropiedadRepository propiedadRepo;
@@ -123,7 +121,6 @@ class ValidacionesYSeguridadTest {
         verify(personaRepo).deleteById(5);
     }
 
-    // ── Propiedad ─────────────────────────────────────────────────────────
     @Mock private PropiedadRepository propRepo2;
     @Mock private ArchivoPropiedadService archivos;
     @Mock private MovimientoFinancieroRepository movRepo2;
@@ -181,7 +178,6 @@ class ValidacionesYSeguridadTest {
         verify(archivos, never()).eliminarPropiedadConArchivos(anyInt());
     }
 
-    // ── Límite de intentos ────────────────────────────────────────────────
     @Test
     void login_seBloqueaTrasCincoFallosYSeLimpiaConUnExito() {
         LimiteIntentos l = new LimiteIntentos();
@@ -190,9 +186,7 @@ class ValidacionesYSeguridadTest {
         assertFalse(l.loginBloqueado(k));
         l.loginFallido(k);
         assertTrue(l.loginBloqueado(k));
-        // otra persona desde la misma IP no queda bloqueada
         assertFalse(l.loginBloqueado(LimiteIntentos.claveLogin("1.2.3.4", "otro")));
-        // la clave no distingue mayúsculas
         assertTrue(l.loginBloqueado(LimiteIntentos.claveLogin("1.2.3.4", " ADMIN ")));
         l.loginExitoso(k);
         assertFalse(l.loginBloqueado(k));

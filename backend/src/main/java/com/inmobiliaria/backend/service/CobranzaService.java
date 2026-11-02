@@ -12,14 +12,6 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.*;
 
-/**
- * Cobranza de alquileres y rendiciones a propietarios.
- * Reglas:
- *  - Cada cobro genera un recibo correlativo y un movimiento de Ingreso.
- *  - La mora es del propietario (salvo cláusula expresa de retención).
- *  - Los cobros se rinden al propietario en una rendición que queda guardada; lo rendido no se vuelve a rendir.
- *  - Nada se borra: los cobros, movimientos y rendiciones se anulan.
- */
 @Service
 public class CobranzaService {
 
@@ -31,15 +23,12 @@ public class CobranzaService {
     @Autowired private CargoServicioRepository cargoRepo;
     @Autowired private ContratoRepository contratoRepo;
 
-    // ── Cobros ────────────────────────────────────────────────────────
-
     public List<LiquidacionMensual> listarLiquidaciones() {
         return liquidacionRepo.findAll();
     }
 
     @Transactional
     public synchronized LiquidacionMensual registrarCobro(LiquidacionMensual liq) {
-        // Datos que nunca deben venir del cliente
         liq.setIdLiquidacion(null);
         liq.setIdMovimiento(null);
         liq.setIdRendicion(null);
@@ -51,7 +40,6 @@ public class CobranzaService {
             throw new IllegalArgumentException("Indicá la fecha en que el inquilino pagó.");
         liq.setEstadoRendicion(LiquidacionMensual.EstadoRendicion.CobradoInquilino);
 
-        // Alquileres temporarios: la seña y el saldo de la estadía tienen sus propias reglas
         ContratoOperacion ctEst = liq.getContrato() == null || liq.getContrato().getIdOperacion() == null ? null
             : contratoRepo.findById(liq.getContrato().getIdOperacion()).orElse(null);
         String conceptoPedido = liq.getConcepto() == null ? "" : liq.getConcepto().trim();
@@ -62,7 +50,6 @@ public class CobranzaService {
             throw new IllegalStateException("La seña y el saldo de estadía solo se cobran en alquileres temporarios.");
         if (estadia) prepararCobroEstadia(liq, ctEst, conceptoPedido);
 
-        // Servicios y expensas prorrateados que se cobran junto con el alquiler
         List<CargoServicio> cargos = new ArrayList<>();
         BigDecimal servicios = BigDecimal.ZERO;
         boolean esAlquilerMes = liq.getConcepto() == null || liq.getConcepto().isBlank() || "Alquiler".equals(liq.getConcepto().trim());
@@ -116,8 +103,6 @@ public class CobranzaService {
         return estadia ? completarCobroEstadia(guardada, ctEst) : guardada;
     }
 
-    // ── Estadías temporarias: seña y saldo ────────────────────────────
-
     static final String SENIA_ESTADIA = "Seña de estadía";
     static final String SALDO_ESTADIA = "Saldo de estadía";
 
@@ -129,7 +114,6 @@ public class CobranzaService {
 
     private static BigDecimal cero(BigDecimal v) { return v == null ? BigDecimal.ZERO : v; }
 
-    /** Cobros vigentes (no anulados) de seña y saldo de una estadía, sin contar el que se está registrando. */
     private List<LiquidacionMensual> cobrosEstadia(Integer idOperacion, Integer exceptoId) {
         return liquidacionRepo.findByContratoIdOperacion(idOperacion).stream()
             .filter(l -> !Boolean.TRUE.equals(l.getAnulada()) && esConceptoEstadia(l.getConcepto()))
@@ -137,7 +121,6 @@ public class CobranzaService {
             .toList();
     }
 
-    /** Valida el importe y deja listos los datos del cobro: sin vencimiento ni mora, y honorarios del propietario según el contrato. */
     private void prepararCobroEstadia(LiquidacionMensual liq, ContratoOperacion c, String concepto) {
         if (c.getEstadoContrato() != ContratoOperacion.EstadoContrato.Vigente && c.getEstadoContrato() != ContratoOperacion.EstadoContrato.Finalizado)
             throw new IllegalStateException("La estadía no está vigente ni finalizada (estado: " + c.getEstadoContrato() + ").");
@@ -164,13 +147,11 @@ public class CobranzaService {
         liq.setMesAnoLiquidado(liq.getFechaPagoReal().toString().substring(0, 7));
         liq.setFechaVencimiento(liq.getFechaPagoReal());
         liq.setMoraParaInmobiliaria(false);
-        // Honorarios a cargo del propietario (Parte A) según lo pactado en el contrato (escala de temporada: 10 %)
         BigDecimal pct = "Anulado".equals(c.getHonParteAEstado()) ? BigDecimal.ZERO
             : (c.getHonParteAPorcentaje() != null ? c.getHonParteAPorcentaje() : new BigDecimal("10.00"));
         liq.setPorcentajeHonorariosAdministracion(pct);
     }
 
-    /** Después de guardar el cobro: saldo de la estadía, fechas en el contrato y honorarios retenidos al propietario. */
     private LiquidacionMensual completarCobroEstadia(LiquidacionMensual g, ContratoOperacion c) {
         BigDecimal total = cero(c.getTempPrecioTotal());
         BigDecimal cobrado = cobrosEstadia(c.getIdOperacion(), null).stream()
@@ -186,7 +167,6 @@ public class CobranzaService {
         return liquidacionRepo.save(g);
     }
 
-    /** Suma (o resta, si el cobro se anula) lo retenido al propietario a los honorarios Parte A del contrato. */
     private void imputarHonorariosEstadia(ContratoOperacion c, BigDecimal delta, LocalDate fecha) {
         BigDecimal monto = cero(c.getHonParteAMonto());
         if ("Anulado".equals(c.getHonParteAEstado()) || monto.signum() <= 0 || delta.signum() == 0) return;
@@ -199,7 +179,6 @@ public class CobranzaService {
         else if ("Abonado".equals(estadoActual) || "Parcialmente abonado".equals(estadoActual)) c.setHonParteAEstado("Pendiente");
     }
 
-    /** Al anular un cobro de estadía: se revierten las fechas del contrato y los honorarios retenidos. */
     private void revertirCobroEstadia(LiquidacionMensual l) {
         ContratoOperacion c = l.getContrato();
         if (!esEstadia(c) || !esConceptoEstadia(l.getConcepto())) return;
@@ -212,7 +191,6 @@ public class CobranzaService {
         contratoRepo.save(c);
     }
 
-    /** Texto del concepto cobrado: "Alquiler 2026-09", "Pago a cuenta de alquiler 2026-09", "Saldo de alquiler 2026-09" u otro concepto. */
     static String etiqueta(LiquidacionMensual l) {
         if (esConceptoEstadia(l.getConcepto()) && esEstadia(l.getContrato()) && l.getContrato().getTempCheckOut() != null) {
             java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -255,7 +233,6 @@ public class CobranzaService {
             });
         }
         revertirCobroEstadia(l);
-        // Los servicios incluidos en este cobro vuelven a quedar pendientes de cobrar
         for (CargoServicio cs : cargoRepo.findByIdLiquidacion(l.getIdLiquidacion())) {
             cs.setEstado("Pendiente");
             cs.setIdLiquidacion(null);
@@ -263,8 +240,6 @@ public class CobranzaService {
         }
         return liquidacionRepo.save(l);
     }
-
-    // ── Rendiciones ───────────────────────────────────────────────────
 
     private boolean rendible(LiquidacionMensual l, Integer idPropietario, String mesAno, String moneda) {
         if (Boolean.TRUE.equals(l.getAnulada()) || l.getFechaPagoReal() == null || l.getIdRendicion() != null) return false;
@@ -281,16 +256,10 @@ public class CobranzaService {
         return x;
     }
 
-    /** Arma (sin guardar) las líneas de la rendición: cobros del mes pendientes de rendir del propietario. */
     public Map<String, Object> previewRendicion(Integer idPropietario, String mesAno, String moneda) {
         return previewRendicion(idPropietario, mesAno, moneda, true);
     }
 
-    /**
-     * @param incluirServicios si es true, los servicios/expensas cobrados al inquilino se rinden al propietario
-     *                         (sin honorarios) como líneas propias de cada unidad; si es false quedan en poder de la inmobiliaria
-     *                         (cuando ella paga la factura al consorcio o ente).
-     */
     public Map<String, Object> previewRendicion(Integer idPropietario, String mesAno, String moneda, boolean incluirServicios) {
         if (idPropietario == null) throw new IllegalArgumentException("Elegí el propietario.");
         if (mesAno == null || !mesAno.matches("\\d{4}-(0[1-9]|1[0-2])"))
@@ -320,7 +289,7 @@ public class CobranzaService {
                         BigDecimal m = new BigDecimal(pr[1].trim());
                         lineas.add(linea(base + " — Servicios: " + pr[0].trim(), m));
                         bruto = bruto.add(m);
-                    } catch (NumberFormatException ignorado) { /* línea mal formada: se omite */ }
+                    } catch (NumberFormatException ignorado) {  }
                 }
             }
             boolean esEst = esConceptoEstadia(l.getConcepto()) && esEstadia(c);

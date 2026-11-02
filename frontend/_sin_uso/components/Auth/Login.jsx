@@ -3,7 +3,7 @@ import { login, register, setToken } from "../../services/api";
 
 function Login({ onLogin }) {
   const [esRegistro, setEsRegistro] = useState(false);
-  const [tipoLogin, setTipoLogin] = useState("cliente"); // 'cliente' o 'agente'
+  const [tipoLogin, setTipoLogin] = useState("cliente");
   const [credenciales, setCredenciales] = useState({ email: "", password: "", nombre: "", rol: "CLIENTE" });
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(false);
@@ -25,7 +25,6 @@ function Login({ onLogin }) {
           rol: tipoLogin === "agente" ? "AGENTE" : "CLIENTE",
         });
         if (res.status === 200) {
-          // Registro exitoso → iniciar sesión automáticamente con las mismas credenciales
           const loginRes = await login({
             username: credenciales.email,
             password: credenciales.password,
@@ -39,12 +38,10 @@ function Login({ onLogin }) {
               rol: data.usuario.rol,
             });
           } else {
-            // Login después del registro falló: mostrar error y dejar en modo login
             setError(loginRes.data?.error || "Usuario registrado pero no se pudo iniciar sesión automáticamente. Intentá ingresar manualmente.");
             setEsRegistro(false);
           }
         } else {
-          // Registro falló (ej: usuario ya existe)
           setError(res.data?.error || "Error al registrar. El usuario puede ya existir.");
         }
       } else {
@@ -61,7 +58,6 @@ function Login({ onLogin }) {
             rol: data.usuario.rol,
           });
         } else {
-          // Login fallido: mostrar error explícito
           setError(res.data?.error || "Credenciales inválidas. Verifica usuario y contraseña.");
         }
       }
@@ -89,7 +85,6 @@ function Login({ onLogin }) {
             {esRegistro ? "Crear Nueva Cuenta" : "Iniciar Sesión"}
           </h2>
 
-          {/* Selector de tipo de cuenta - solo en modo registro */}
           {esRegistro && (
             <div style={{ marginBottom: '20px', padding: '15px', background: 'white', borderRadius: '10px', border: '1px solid #e0e0e0' }}>
               <label style={{ display: 'block', fontWeight: 600, marginBottom: '12px', color: 'var(--color-negro)', fontSize: '0.9rem' }}>
@@ -190,14 +185,12 @@ function Login({ onLogin }) {
             </span>
           </div>
 
-          {/* Info adicional para agentes */}
           {!esRegistro && tipoLogin === "agente" && (
             <div style={{ marginTop: '20px', padding: '12px', background: '#FFF3E0', borderRadius: '8px', border: '1px solid #FFE0B2', fontSize: '0.8rem', color: '#E65100' }}>
               <strong>🔑 Acceso de Agente:</strong> El panel completo de gestión inmobiliaria (clientes, propiedades, contratos, finanzas) está disponible para usuarios con rol de Agente o Admin.
             </div>
           )}
 
-          {/* Info adicional para clientes */}
           {!esRegistro && tipoLogin === "cliente" && (
             <div style={{ marginTop: '15px', padding: '12px', background: '#E8F5E9', borderRadius: '8px', border: '1px solid #C8E6C9', fontSize: '0.8rem', color: '#2E7D32' }}>
               <strong>🏠 Acceso de Cliente:</strong> Podes ver el mapa de propiedades, filtrar por tus criterios, guardar favoritos y contactarnos por WhatsApp.

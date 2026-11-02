@@ -9,11 +9,6 @@ const TIPOS_DOC_CONTRATO = ["DNI", "Garantía", "Escritura", "Contrato firmado",
 const mb = (bytes) => (bytes / (1024 * 1024)).toFixed(1);
 const errorDe = (err) => err.response?.data?.error || err.message;
 
-/**
- * Documentos PDF de una operación. Arrastrá los archivos (o hacé clic).
- * - Operación ya guardada (idOperacion): se suben y guardan en el acto.
- * - Operación nueva: quedan en espera (docsPend) y se suben al tocar "Guardar Operación".
- */
 export default function DocumentosContrato({ idOperacion, docsPend, setDocsPend }) {
   const [docs, setDocs] = useState([]);
   const [aviso, setAviso] = useState("");
@@ -52,7 +47,7 @@ export default function DocumentosContrato({ idOperacion, docsPend, setDocsPend 
           try { await subirDocContrato(idOperacion, f, tipoDoc, ""); subidos++; }
           catch (err) { problemas.push(`"${f.name}": ${errorDe(err)}`); }
         }
-        try { const r = await getDocsContrato(idOperacion); setDocs(r.data); } catch { /* se actualiza al reabrir */ }
+        try { const r = await getDocsContrato(idOperacion); setDocs(r.data); } catch { }
         if (subidos > 0) setOk(`${subidos} documento(s) guardado(s) como "${tipoDoc}".`);
         setSubiendo(false);
       } else {

@@ -5,11 +5,6 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Data;
 
-/**
- * Imagen de una propiedad para la galería web.
- * Reemplaza al enfoque @ElementCollection para soportar
- * foto principal y orden de aparición.
- */
 @Data
 @Entity
 @Table(name = "Imagenes_Propiedad")
@@ -20,7 +15,6 @@ public class ImagenPropiedad {
     @Column(name = "id_imagen")
     private Integer idImagen;
 
-    // @JsonIgnore: evita el ciclo infinito Propiedad → imagenes → propiedad → ... al serializar a JSON
     @JsonIgnore
     @ManyToOne
     @JoinColumn(name = "id_propiedad", nullable = false)

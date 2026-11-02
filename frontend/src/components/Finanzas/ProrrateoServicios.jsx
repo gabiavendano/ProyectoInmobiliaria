@@ -8,7 +8,6 @@ const msgError = (e) => e?.response?.data?.error || e?.message || "Error inesper
 const unidadPorDefecto = (tipo) => (tipo.includes("Expensas") ? "Total" : /Agua|Gas|Cloacas/.test(tipo) ? "m3" : "KWh");
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
-/** El sistema guarda los comprobantes como PDF: una foto o imagen se convierte a PDF antes de subirla. */
 const imagenAPdf = (file) => new Promise((resolve, reject) => {
   const url = URL.createObjectURL(file);
   const img = new Image();
@@ -29,12 +28,6 @@ const imagenAPdf = (file) => new Promise((resolve, reject) => {
 });
 const esAlquilerVigente = (c) => c.tipoContrato === "Locacion" && c.estadoContrato === "Vigente" && !(c.tempCheckIn || c.tempCheckOut);
 
-/**
- * Carga de servicios y prorrateo (tal como estaba planteado), ahora guardando:
- *  - Propiedad única: lista de servicios del inquilino.
- *  - Complejo: factura general repartida por consumo (o cuota fija en expensas) entre las unidades alquiladas.
- * Los cargos quedan pendientes y se suman solos al próximo cobro del inquilino (pestaña Cobranza).
- */
 export default function ProrrateoServicios() {
   const [propiedades, setPropiedades] = useState([]);
   const [contratos, setContratos] = useState([]);
@@ -46,14 +39,12 @@ export default function ProrrateoServicios() {
   const [guardando, setGuardando] = useState(false);
   const [archivos, setArchivos] = useState([]);
 
-  // Propiedad única
   const [lista1, setLista1] = useState([]);
   const [nuevo, setNuevo] = useState({ tipo: "Luz", monto: "", medida: "", unidadMedida: "KWh" });
 
-  // Complejo
   const [factura, setFactura] = useState({ tipo: "Luz (EPEC)", monto: "", consumoTotal: "", unidadMedida: "KWh" });
-  const [entradas, setEntradas] = useState({});          // idPropiedad -> consumo (o cuota en expensas)
-  const [gastos, setGastos] = useState([]);              // gastos ya añadidos a la liquidación
+  const [entradas, setEntradas] = useState({});
+  const [gastos, setGastos] = useState([]);
 
   useEffect(() => {
     let vivo = true;
@@ -65,7 +56,6 @@ export default function ProrrateoServicios() {
 
   const inquilinoDe = (idProp) => contratos.find((c) => c.propiedad?.idPropiedad === idProp)?.compradorInquilino?.nombreCompleto || null;
 
-  // Opciones: complejos con unidades + propiedades sueltas con alquiler vigente
   const opciones = useMemo(() => {
     const complejos = propiedades.filter(esContenedor).map((p) => ({ p, unidades: propiedades.filter((u) => u.idComplejo === p.idPropiedad).sort((a, b) => String(a.titulo).localeCompare(String(b.titulo), "es", { numeric: true })) }));
     const sueltas = propiedades.filter((p) => !esContenedor(p) && !p.idComplejo && contratos.some((c) => c.propiedad?.idPropiedad === p.idPropiedad)).map((p) => ({ p, unidades: [p] }));
@@ -78,14 +68,12 @@ export default function ProrrateoServicios() {
 
   const cambiarSeleccion = (v) => { setIdSel(v); setLista1([]); setGastos([]); setEntradas({}); setArchivos([]); setAviso(""); };
 
-  // ── Propiedad única ──
   const cambiarTipo1 = (tipo) => setNuevo({ ...nuevo, tipo, unidadMedida: unidadPorDefecto(tipo) });
   const agregar1 = () => {
     if (!(Number(nuevo.monto) > 0)) { setAviso("Ingresá un monto mayor a cero."); return; }
     setLista1([...lista1, nuevo]); setNuevo({ tipo: "Luz", monto: "", medida: "", unidadMedida: "KWh" }); setAviso("");
   };
 
-  // ── Complejo: cuota de cada unidad (derivada, no se guarda) ──
   const precioUnidad = Number(factura.monto) > 0 && Number(factura.consumoTotal) > 0 ? Number(factura.monto) / Number(factura.consumoTotal) : 0;
   const cuotaDe = (u) => {
     if (!inquilinoDe(u.idPropiedad)) return 0;
@@ -107,7 +95,6 @@ export default function ProrrateoServicios() {
 
   const totalesUnidad = sel ? sel.unidades.map((u) => ({ u, total: r2(gastos.reduce((t, g) => t + (g.cuotas.find((c) => c.idPropiedad === u.idPropiedad)?.cuota || 0), 0)) })) : [];
 
-  // ── Guardar ──
   const subirComprobantes = async (idProp, descripcion) => {
     let ok = 0; const fallos = [];
     for (const f of archivos) {

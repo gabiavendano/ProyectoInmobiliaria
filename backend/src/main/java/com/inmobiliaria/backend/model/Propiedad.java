@@ -15,7 +15,7 @@ import java.util.List;
         "caractUbicacion", "ambientesEsp", "caractCocina", "caractExteriores",
         "caractAberturas", "caractPisos", "caractAguaGas", "caractDesagues",
         "caractSeguridad", "caractDestacadas", "caractAccesibilidad",
-        "gastosGenerales", "transferenciasParciales", "historialNotas", "operacionesAdicionales"})
+        "operacionesAdicionales"})
 @Entity
 @Table(name = "Propiedades")
 public class Propiedad {
@@ -25,20 +25,16 @@ public class Propiedad {
     @Column(name = "id_propiedad")
     private Integer idPropiedad;
 
-    // @ManyToOne = muchas propiedades pueden tener un mismo propietario
-    // @JoinColumn = columna FK en esta tabla que apunta a Personas
     @ManyToOne
     @JoinColumn(name = "id_propietario_actual", nullable = false)
     private Persona propietarioActual;
 
-    // ── NOMBRE / DESCRIPCION ──────────────────────────────────────────
     @Column(name = "titulo", nullable = false, length = 150)
     private String titulo;
 
     @Column(name = "descripcion", columnDefinition = "TEXT")
     private String descripcion;
 
-    // ── TIPO / OPERACION / PRECIO / MONEDA ────────────────────────────
     @Enumerated(EnumType.STRING)
     @Column(name = "tipo_inmueble", nullable = false)
     private TipoInmueble tipoInmueble;
@@ -47,8 +43,6 @@ public class Propiedad {
     @Column(name = "tipo_operacion", nullable = false)
     private TipoOperacion tipoOperacion;
 
-    // Otras operaciones en las que TAMBIÉN se ofrece (ej. principal Venta + Alquiler Anual).
-    // La principal manda en el precio, la ficha y el mapa; estas solo habilitan la propiedad para esas operaciones.
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "propiedad_operaciones_adicionales", joinColumns = @JoinColumn(name = "id_propiedad"))
     @Enumerated(EnumType.STRING)
@@ -66,7 +60,6 @@ public class Propiedad {
     @Column(name = "moneda", nullable = false)
     private Moneda moneda;
 
-    // ── SUPERFICIES BASE ───────────────────────────────────────────────
     @Column(name = "superficie_total_m2")
     private Integer superficieTotalM2;
 
@@ -98,7 +91,6 @@ public class Propiedad {
     @Column(name = "estado_propiedad")
     private EstadoPropiedad estadoPropiedad = EstadoPropiedad.Disponible;
 
-    // ── DOCUMENTOS ─────────────────────────────────────────────────────
     @Column(name = "ruta_carpeta_fotos", length = 255)
     private String rutaCarpetaFotos;
 
@@ -108,7 +100,6 @@ public class Propiedad {
     @Column(name = "link_informe_dominio_pdf", length = 255)
     private String linkInformeDominioPdf;
 
-    // ── PUBLICACION WEB (usado por MapaInteractivo.jsx) ───────────────
     @Column(name = "latitud")
     private Double latitud;
 
@@ -138,17 +129,10 @@ public class Propiedad {
     @OneToMany(mappedBy = "propiedad", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ImagenPropiedad> imagenes = new ArrayList<>();
 
-    /**
-     * Helper: obtener URLs de fotos como lista de strings (compatibilidad con frontend).
-     */
     public List<String> getFotosUrls() {
         return imagenes.stream().map(ImagenPropiedad::getUrlImagen).toList();
     }
 
-    /**
-     * Helper: establecer fotos desde una lista de URLs (compatibilidad con frontend).
-     * Crea Entidades ImagenPropiedad asociadas.
-     */
     public void setFotosFromUrls(List<String> urls) {
         this.imagenes.clear();
         if (urls != null) {
@@ -163,7 +147,6 @@ public class Propiedad {
         }
     }
 
-    // ── UBICACION GEOGRAFICA ───────────────────────────────────────────
     @Column(name = "provincia", length = 50)
     private String provincia;
 
@@ -209,7 +192,6 @@ public class Propiedad {
     @Column(name = "link_google_maps", length = 500)
     private String linkGoogleMaps;
 
-    // ── CATASTRO ───────────────────────────────────────────────────────
     @Column(name = "cat_circunscripcion", length = 20)
     private String catCircunscripcion;
 
@@ -270,7 +252,6 @@ public class Propiedad {
     @Column(name = "obs_superficies", length = 200)
     private String obsSuperficies;
 
-    // ── TERRENO ────────────────────────────────────────────────────────
     @Column(name = "ter_sup")
     private Double terSup;
 
@@ -317,7 +298,6 @@ public class Propiedad {
     @Column(name = "caracteristica")
     private List<String> caractRiesgos = new ArrayList<>();
 
-    // ── CONSTRUCCION ───────────────────────────────────────────────────
     @Column(name = "sup_cubierta")
     private Double supCubierta;
 
@@ -357,7 +337,6 @@ public class Propiedad {
     @Column(name = "estado_conservacion", length = 50)
     private String estadoConservacion = "Excelente";
 
-    // ── DISTRIBUCION ───────────────────────────────────────────────────
     @Column(name = "cant_ambientes")
     private Integer cantAmbientes = 0;
 
@@ -382,7 +361,6 @@ public class Propiedad {
     @Column(name = "cant_cocheras")
     private Integer cantCocheras = 0;
 
-    // ── CARACTERISTICAS (arrays del formulario) ────────────────────────
     @ElementCollection
     @CollectionTable(name = "Propiedad_Caract_Ubicacion", joinColumns = @JoinColumn(name = "id_propiedad"))
     @Column(name = "caracteristica")
@@ -438,7 +416,6 @@ public class Propiedad {
     @Column(name = "caracteristica")
     private List<String> caractAccesibilidad = new ArrayList<>();
 
-    // ── INSTALACIONES ───────────────────────────────────────────────────
     @Column(name = "pileta_tipo", length = 100)
     private String piletaTipo;
 
@@ -463,7 +440,6 @@ public class Propiedad {
     @Column(name = "climatizacion_tipo", length = 100)
     private String climatizacionTipo;
 
-    // ── EDIFICIO / COMPLEJO ────────────────────────────────────────────
     @Column(name = "es_parte_de", length = 50)
     private String esParteDe = "Ninguno";
 
@@ -491,7 +467,6 @@ public class Propiedad {
     @Column(name = "cou_amenities", length = 200)
     private String couAmenities;
 
-    // ── LEGAL / REGISTRAL ──────────────────────────────────────────────
     @Column(name = "leg_dominio", length = 50)
     private String legDominio;
 
@@ -531,7 +506,6 @@ public class Propiedad {
     @Column(name = "servidumbres", length = 200)
     private String servidumbres;
 
-    // ── OCUPACION ──────────────────────────────────────────────────────
     @Column(name = "ocp_estado", length = 50)
     private String ocpEstado = "Desocupado";
 
@@ -556,7 +530,6 @@ public class Propiedad {
     @Column(name = "sit_final_obra")
     private Boolean sitFinalObra = false;
 
-    // ── RURAL ──────────────────────────────────────────────────────────
     @Column(name = "es_rural")
     private Boolean esRural = false;
 
@@ -569,7 +542,6 @@ public class Propiedad {
     @Column(name = "rur_mejoras", length = 200)
     private String rurMejoras;
 
-    // ── DESCRIPCIONES ──────────────────────────────────────────────────
     @Column(name = "desc_gral", columnDefinition = "TEXT")
     private String descGral;
 
@@ -594,7 +566,6 @@ public class Propiedad {
     @Column(name = "fuente_verificacion", length = 50)
     private String fuenteVerificacion = "Declaracion";
 
-    // ── COMERCIAL ──────────────────────────────────────────────────────
     @Column(name = "comision_pactada")
     private Double comisionPactada;
 
@@ -616,7 +587,6 @@ public class Propiedad {
     @Column(name = "fecha_colocacion_cartel")
     private LocalDate fechaColocacionCartel;
 
-    // ── COMUNS ─────────────────────────────────────────────────────────
     @Column(name = "estado_ficha", length = 50)
     private String estadoFicha = "Activa";
 
@@ -629,7 +599,6 @@ public class Propiedad {
     @Column(name = "cant_unidades")
     private Integer cantUnidades = 0;
 
-    // Complejos: cada unidad es una Propiedad propia enlazada al complejo (otra Propiedad con esComplejo = true)
     @Column(name = "id_complejo")
     private Integer idComplejo;
 
@@ -645,17 +614,14 @@ public class Propiedad {
     @Column(name = "uso_potencial", length = 100)
     private String usoPotencial;
 
-    // ── TIPOS DE CONEXION / INTERNET ───────────────────────────────────
     @Column(name = "tipo_internet", length = 50)
     private String tipoInternet;
 
-    // ── ENUMS ──────────────────────────────────────────────────────────
     public enum TipoInmueble { Casa, Departamento, Terreno, Local, Oficina, Cabana, Galpan }
     public enum TipoOperacion { Venta, AlquilerPermanente, AlquilerTemporario, Permuta }
     public enum Moneda { ARS, USD, EUR }
     public enum EstadoPropiedad { Disponible, Reservada, Alquilada, Vendida, Permutada, Inactiva, Suspendida, EnObra }
 
-    // ── HELPER ─────────────────────────────────────────────────────────
     public void setIdPropietarioActualId(Integer id) {
         Persona p = new Persona();
         p.setIdPersona(id);

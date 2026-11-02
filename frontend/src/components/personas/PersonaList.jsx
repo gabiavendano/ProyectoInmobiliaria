@@ -13,7 +13,6 @@ const BADGE_ROL = {
 
 const ROLES_FILTRO = ["Todos", "Propietario", "Inquilino", "Comprador", "Colega"];
 
-// Saca tildes y mayúsculas para que "perez" encuentre "Pérez"
 const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 function PersonaList() {
@@ -33,7 +32,6 @@ function PersonaList() {
       .finally(() => setCargando(false));
   };
 
-  // Carga inicial (cargando ya arranca en true). Los estados se cambian solo dentro de las respuestas.
   useEffect(() => {
     let activo = true;
     getPersonas()
@@ -43,7 +41,6 @@ function PersonaList() {
     return () => { activo = false; };
   }, []);
 
-  // Al tocar "editar" el formulario queda arriba: subimos hasta él para que se note el cambio
   useEffect(() => {
     if (editando && formRef.current) formRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [editando]);

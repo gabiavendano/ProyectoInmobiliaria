@@ -58,7 +58,6 @@ public class PersonaService {
         return repo.save(p);
     }
 
-    /** Borra una persona solo si nada depende de ella (propiedades, contratos, rendiciones, movimientos). */
     @Transactional
     public void eliminar(Integer id) {
         if (!repo.existsById(id)) throw new java.util.NoSuchElementException("Persona no encontrada");
@@ -74,23 +73,18 @@ public class PersonaService {
         repo.deleteById(id);
     }
 
-    // ── Alta / edición desde el panel ──────────────────────────────────────
-
     private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
-    // Campos que el formulario NO maneja: al editar se conservan tal como están
     private static final String[] NO_COPIAR_AL_EDITAR = {
         "idPersona", "historialNotas", "linkInformeVerazPdf", "fechaUltimaAuditoria"
     };
 
-    /** Limpia espacios, completa el rol y deja que el BCRA decida si la persona está inhibida. */
     private void normalizar(Persona p) {
         if (p.getNombreCompleto() != null) p.setNombreCompleto(p.getNombreCompleto().trim());
         if (p.getNombreCompleto() != null && p.getNombreCompleto().matches("(?s).*[<>\\p{Cntrl}].*"))
             throw new IllegalArgumentException("El nombre no puede contener los símbolos < ni > ni caracteres especiales de control");
         if (p.getDniCuit() != null) p.setDniCuit(p.getDniCuit().trim());
         if (p.getRolPrincipal() == null) p.setRolPrincipal(Persona.RolPrincipal.Comprador);
-        // Regla de negocio: BCRA 3 o más => inhibido. No se confía en lo que mande el navegador.
         p.setInhibido(p.getEstadoBcra() != null && p.getEstadoBcra() >= 3);
     }
 
@@ -104,7 +98,6 @@ public class PersonaService {
             throw new IllegalArgumentException(campo + " no es un email válido");
     }
 
-    // DNI: 7 u 8 dígitos. CUIT/CUIL: 11 dígitos. Se aceptan puntos, guiones y espacios al tipear.
     private static final Pattern SOLO_DIGITOS = Pattern.compile("^\\d+$");
 
     private static String digitos(String v) {
@@ -128,8 +121,6 @@ public class PersonaService {
         email(p.getEmailPrincipal(), "El email principal");
         email(p.getEmailSecundario(), "El email secundario");
 
-        // DNI/CUIT: solo números (7 a 11 dígitos). "USR-n" es un código técnico de usuarios web:
-        // solo se acepta si la persona ya lo tenía (no se puede inventar uno desde el panel).
         String dni = p.getDniCuit().trim();
         boolean tecnico = dni.toUpperCase().startsWith("USR-");
         if (tecnico) {
@@ -163,7 +154,6 @@ public class PersonaService {
         validar(p, null);
         if (p.getEstadoBcra() != null) p.setFechaUltimaAuditoria(LocalDate.now());
 
-        // Notas cargadas junto con el alta: se vinculan a la persona nueva
         List<NotaPersona> notas = new ArrayList<>();
         if (p.getHistorialNotas() != null) {
             for (NotaPersona n : p.getHistorialNotas()) {
@@ -179,7 +169,6 @@ public class PersonaService {
         return repo.save(p);
     }
 
-    /** Edición desde el panel: conserva el historial de notas, el informe BCRA y la fecha de auditoría. */
     @Transactional
     public Optional<Persona> actualizar(Integer id, Persona incoming) {
         return repo.findById(id).map(actual -> {
@@ -192,7 +181,6 @@ public class PersonaService {
         });
     }
 
-    /** Agrega una nota al historial de una persona ya guardada. */
     @Transactional
     public Optional<NotaPersona> agregarNota(Integer idPersona, String texto) {
         if (texto == null || texto.isBlank())

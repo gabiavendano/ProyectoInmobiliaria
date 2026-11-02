@@ -1,11 +1,6 @@
 import { useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
 
-/**
- * Vista previa de un PDF (jsPDF), con el mismo formato del módulo original:
- * "Imprimir / Abrir Externo" y "Guardar como PDF". Si se pasa `confirmar`
- * (vista previa ANTES de guardar) se muestra un botón extra que registra la operación.
- */
 export default function PdfModal({ doc, titulo, archivo, onCerrar, confirmar }) {
   const url = useMemo(() => (doc ? doc.output("bloburl") : null), [doc]);
   useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);

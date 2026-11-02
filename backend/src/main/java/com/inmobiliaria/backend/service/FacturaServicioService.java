@@ -20,8 +20,6 @@ public class FacturaServicioService {
     @Autowired
     private com.inmobiliaria.backend.repository.MovimientoFinancieroRepository movimientoRepo;
 
-    // ── CRUD base ──────────────────────────────────────────────────────
-
     public List<FacturaServicio> listarTodos() {
         return repo.findAll();
     }
@@ -38,8 +36,6 @@ public class FacturaServicioService {
         repo.deleteById(id);
     }
 
-    // ── Búsquedas ──────────────────────────────────────────────────────
-
     public List<FacturaServicio> filtrarPorEstado(String estado) {
         return repo.findByEstadoPagoOrderByFechaVencimientoAsc(FacturaServicio.EstadoPago.valueOf(estado));
     }
@@ -55,15 +51,10 @@ public class FacturaServicioService {
         return repo.buscarPorTexto(texto);
     }
 
-    // ── Cálculos ───────────────────────────────────────────────────────
-
     public BigDecimal obtenerTotalPorPropiedad(Integer idPropiedad) {
         return repo.sumarTotalPorPropiedad(idPropiedad);
     }
 
-    // ── Acciones sobre una factura ─────────────────────────────────────
-
-    /** pagadoPor: "Inmobiliaria" (genera un Egreso) o "Propietario" (por defecto). */
     @Transactional
     public FacturaServicio marcarPagado(Integer idFactura, String formaPago, String pagadoPor) {
         FacturaServicio f = repo.findById(idFactura)
@@ -77,7 +68,6 @@ public class FacturaServicioService {
         f.setFechaPago(java.time.LocalDate.now());
         f.setFormaPago(formaPago);
         if (inmo) {
-            // La inmobiliaria adelantó el pago: queda registrado como egreso (a recuperar / descontar en la rendición)
             com.inmobiliaria.backend.model.MovimientoFinanciero m = new com.inmobiliaria.backend.model.MovimientoFinanciero();
             m.setFecha(java.time.LocalDate.now());
             m.setPropiedad(f.getPropiedad());
@@ -124,8 +114,6 @@ public class FacturaServicioService {
         return repo.save(f);
     }
 
-    // ── Validaciones ───────────────────────────────────────────────────
-
     public Map<String, Object> validarPagosPendientes(Integer idPropiedad) {
         List<FacturaServicio> pendientes = repo.findByEstadoPagoAndPropiedadIdPropiedadOrderByFechaVencimientoAsc(
             FacturaServicio.EstadoPago.Pendiente, idPropiedad);
@@ -136,8 +124,6 @@ public class FacturaServicioService {
             "facturas", pendientes
         );
     }
-
-    // ── Reportes ───────────────────────────────────────────────────────
 
     public List<FacturaServicio> obtenerFacturasVencidasHoy() {
         java.time.LocalDate hoy = java.time.LocalDate.now();

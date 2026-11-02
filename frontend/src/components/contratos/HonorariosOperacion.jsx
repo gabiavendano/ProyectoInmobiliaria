@@ -19,7 +19,6 @@ function TarjetaParte({ lado, titulo, color, form, setForm }) {
   const set = (campo, valor) => setForm(prev => ({ ...prev, [`${p}${campo}`]: valor }));
   const cambiarEstado = (valor) => setForm(prev => {
     const sig = { ...prev, [`${p}Estado`]: valor };
-    // "Abonado" = se cobró todo; "Anulado" = nada
     if (valor === "Abonado") sig[`${p}Cobrado`] = prev[`${p}Monto`];
     if (valor === "Anulado" || valor === "Pendiente" || valor === "Pactado") {
       if (valor === "Anulado") sig[`${p}Cobrado`] = "";
@@ -58,11 +57,6 @@ function TarjetaParte({ lado, titulo, color, form, setForm }) {
   );
 }
 
-/**
- * Honorarios profesionales de la operación.
- * Los porcentajes y montos se calculan SOLOS con la escala de la Ley 9.445 (art. 25) según el tipo de operación,
- * pero se pueden modificar; "Restablecer" vuelve a la escala legal.
- */
 export default function HonorariosOperacion({ form, setForm, tab, propiedad }) {
   const [rolA, rolB] = ROLES[tab] || ROLES["Venta"];
   const total = totalHonorarios(form);

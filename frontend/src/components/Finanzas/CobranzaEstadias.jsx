@@ -15,7 +15,6 @@ const esCobroEstadia = (l) => l.concepto === SENIA || l.concepto === SALDO;
 const msgError = (e) => e?.response?.data?.error || e?.message || "Error inesperado";
 const th = { padding: "10px", textAlign: "left" };
 
-/** Cobranza de alquileres temporarios: seña y saldo de cada estadía, con recibo oficial, ingreso en caja y rendición al propietario. */
 export default function CobranzaEstadias({ onCambio }) {
   const [contratos, setContratos] = useState([]);
   const [cobros, setCobros] = useState([]);
@@ -24,7 +23,7 @@ export default function CobranzaEstadias({ onCambio }) {
   const [recarga, setRecarga] = useState(0);
   const [idSel, setIdSel] = useState("");
   const [verCobradas, setVerCobradas] = useState(false);
-  const [concepto, setConcepto] = useState(null);       // null = automático (seña si falta, si no saldo)
+  const [concepto, setConcepto] = useState(null);
   const [importeManual, setImporteManual] = useState(null);
   const [fechaPago, setFechaPago] = useState(hoyIso());
   const [medioPago, setMedioPago] = useState(MEDIOS[0]);
@@ -40,7 +39,6 @@ export default function CobranzaEstadias({ onCambio }) {
     return () => { vivo = false; };
   }, [recarga]);
 
-  // Estado de cobro de cada estadía
   const info = useMemo(() => {
     const m = {};
     contratos.forEach((c) => {
@@ -67,7 +65,6 @@ export default function CobranzaEstadias({ onCambio }) {
   const completo = !!contrato && est.pendiente <= 0.005;
   const bloqueado = !contrato || completo;
 
-  // Honorarios a cargo del propietario (Parte A del contrato) y neto a rendir
   const pct = !contrato ? 0 : contrato.honParteAEstado === "Anulado" ? 0 : Number(contrato.honParteAPorcentaje ?? 10);
   let hon = r2(Number(importe || 0) * pct / 100);
   if (contrato?.esCoCorretaje) hon = r2(hon / 2);

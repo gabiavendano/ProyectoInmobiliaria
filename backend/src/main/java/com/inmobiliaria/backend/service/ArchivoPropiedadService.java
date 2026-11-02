@@ -28,14 +28,6 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-/**
- * Fotos y documentos PDF de las propiedades, guardados en disco (carpeta "uploads" junto al backend,
- * o la que indique app.uploads.dir). En la base solo queda el nombre/ruta.
- *
- *  - Fotos: JPG, PNG, WEBP o GIF, hasta 10 MB cada una, máximo 20 por propiedad. Se publican (URL pública).
- *  - Documentos: solo PDF, hasta 15 MB, máximo 30 por propiedad. Son privados (solo personal logueado).
- * El tipo de archivo se comprueba por su contenido real, no por la extensión ni por lo que diga el navegador.
- */
 @Service
 public class ArchivoPropiedadService {
 
@@ -100,17 +92,15 @@ public class ArchivoPropiedadService {
     }
 
     private static void borrarSilencioso(Path p) {
-        try { Files.deleteIfExists(p); } catch (IOException ignorado) { /* si no se puede borrar, queda el archivo suelto */ }
+        try { Files.deleteIfExists(p); } catch (IOException ignorado) {  }
     }
 
     private static void borrarCarpeta(Path dir) {
         if (!Files.exists(dir)) return;
         try (Stream<Path> s = Files.walk(dir)) {
             s.sorted(Comparator.reverseOrder()).forEach(ArchivoPropiedadService::borrarSilencioso);
-        } catch (IOException ignorado) { /* idem */ }
+        } catch (IOException ignorado) {  }
     }
-
-    // ───────────────────────────── FOTOS ─────────────────────────────
 
     private List<Map<String, Object>> comoLista(Propiedad p) {
         List<Map<String, Object>> out = new ArrayList<>();
@@ -203,7 +193,6 @@ public class ArchivoPropiedadService {
         Propiedad p = buscar(id);
         if (p.getImagenes().stream().noneMatch(i -> idImagen.equals(i.getIdImagen())))
             throw new NoSuchElementException("Foto no encontrada");
-        // la principal pasa al primer lugar
         int orden = 1;
         for (ImagenPropiedad i : p.getImagenes()) {
             boolean es = idImagen.equals(i.getIdImagen());
@@ -217,7 +206,6 @@ public class ArchivoPropiedadService {
         return comoLista(p);
     }
 
-    /** Ruta de una foto publicada (para servirla). Solo nombres seguros dentro de la carpeta de la propiedad. */
     public Path rutaDeFoto(Integer id, String nombre) {
         if (nombre == null || !NOMBRE_SEGURO.matcher(nombre).matches()) throw new NoSuchElementException("Foto no encontrada");
         Path dir = carpeta(id, "fotos");
@@ -225,8 +213,6 @@ public class ArchivoPropiedadService {
         if (!f.startsWith(dir) || !Files.isRegularFile(f)) throw new NoSuchElementException("Foto no encontrada");
         return f;
     }
-
-    // ───────────────────────────── DOCUMENTOS (PDF) ─────────────────────────────
 
     private static Map<String, Object> comoMapa(DocumentoAdjunto d) {
         Map<String, Object> m = new LinkedHashMap<>();
@@ -315,9 +301,6 @@ public class ArchivoPropiedadService {
         borrarSilencioso(f);
     }
 
-    // ───────────────────────────── BORRADO DE LA PROPIEDAD ─────────────────────────────
-
-    /** Borra la propiedad con sus documentos; los archivos del disco se borran solo si la base lo permitió. */
     @Transactional
     public void eliminarPropiedadConArchivos(Integer id) {
         docs.deleteAll(docs.findByPropiedadIdPropiedadOrderByFechaSubidaDesc(id));

@@ -20,7 +20,6 @@ public class Persona {
     @Column(name = "id_persona")
     private Integer idPersona;
 
-    // ── IDENTIFICACION BASE (ya existente) ────────────────────────────
     @Column(name = "nombre_completo", nullable = false, length = 100)
     private String nombreCompleto;
 
@@ -52,7 +51,6 @@ public class Persona {
     @Column(name = "fecha_ultima_auditoria")
     private LocalDate fechaUltimaAuditoria;
 
-    // ── IDENTIFICACION EXTENDIDA (PersonaForm.jsx seccion 1) ──────────
     @Column(name = "tipo_cliente", length = 50)
     private String tipoCliente = "Persona humana";
 
@@ -77,7 +75,6 @@ public class Persona {
     @Column(name = "cuit_juridica", length = 20)
     private String cuitJuridica;
 
-    // CUIT/CUIL de la persona humana (antes se perdía cuando también cargaban el DNI)
     @Column(name = "cuit_cuil", length = 20)
     private String cuitCuil;
 
@@ -87,7 +84,6 @@ public class Persona {
     @Column(name = "actividad", length = 200)
     private String actividad;
 
-    // ── CONTACTO (PersonaForm.jsx seccion 2) ──────────────────────────
     @Column(name = "tel_principal", length = 20)
     private String telPrincipal;
 
@@ -112,7 +108,6 @@ public class Persona {
     @Column(name = "acepta_comunicaciones_comerciales")
     private Boolean aceptaComunicacionesComerciales = true;
 
-    // ── DOMICILIO (PersonaForm.jsx seccion 1, parte 2) ─────────────────
     @Column(name = "dom_calle", length = 150)
     private String calle;
 
@@ -137,7 +132,6 @@ public class Persona {
     @Column(name = "dom_codigo_postal", length = 10)
     private String codigoPostal = "5152";
 
-    // ── PERFIL COMERCIAL (PersonaForm.jsx seccion 3) ───────────────────
     @ElementCollection
     @CollectionTable(name = "Persona_Relaciones", joinColumns = @JoinColumn(name = "id_persona"))
     @Column(name = "relacion")
@@ -146,7 +140,6 @@ public class Persona {
     @Column(name = "situacion_bcra", length = 100)
     private String situacionBcra = "Desconocido";
 
-    // ── PERFIL COMPRADOR (PersonaForm.jsx seccion 4, condicional) ─────
     @Column(name = "comp_tipo_prop", length = 100)
     private String compTipoProp;
 
@@ -202,7 +195,6 @@ public class Persona {
     @Column(name = "forma_pago")
     private List<String> compFormasPago = new ArrayList<>();
 
-    // ── PERFIL INQUILINO (PersonaForm.jsx seccion 5, condicional) ─────
     @Column(name = "alq_tipo_prop", length = 100)
     private String alqTipoProp;
 
@@ -245,7 +237,6 @@ public class Persona {
     @Column(name = "alq_deseables", length = 500)
     private String alqDeseables;
 
-    // ── CRM (PersonaForm.jsx seccion 6) ────────────────────────────────
     @Column(name = "crm_estado", length = 50)
     private String crmEstado = "Prospecto";
 
@@ -270,14 +261,11 @@ public class Persona {
     @Column(name = "seg_tareas_pendientes", length = 500)
     private String segTareasPendientes;
 
-    // ── HISTORIAL DE NOTAS (PersonaForm.jsx seccion 6, timeline) ──────
     @OneToMany(mappedBy = "persona", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<NotaPersona> historialNotas = new ArrayList<>();
 
-    // ── ENUMS ──────────────────────────────────────────────────────────
     public enum RolPrincipal { Propietario, Inquilino, Comprador, Colega, Agente }
 
-    // ── HELPER ─────────────────────────────────────────────────────────
     public void agregarNota(String texto) {
         NotaPersona nota = new NotaPersona();
         nota.setPersona(this);

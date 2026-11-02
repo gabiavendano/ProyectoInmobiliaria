@@ -6,10 +6,6 @@ import { simboloMoneda } from "../../utils/monedas";
 const BADGE = { Disponible: "badge-green", Reservada: "badge-warning", Alquilada: "badge-blue", Vendida: "badge-blue", Permutada: "badge-blue", Inactiva: "badge-red" };
 const errorDe = (err) => err.response?.data?.error || err.message;
 
-/**
- * Panel de unidades de un complejo. Cada unidad es una propiedad propia (con su precio, estado, fotos y contrato),
- * ligada al complejo: hereda dirección, punto del mapa, propietario y operación.
- */
 export default function UnidadesComplejo({ idComplejo, moneda, onEditarUnidad, onCambio }) {
   const [unidades, setUnidades] = useState([]);
   const [cargando, setCargando] = useState(true);

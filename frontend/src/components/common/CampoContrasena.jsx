@@ -13,10 +13,6 @@ const OjoCerrado = () => (
   </svg>
 );
 
-/**
- * Campo de contraseña con botón "ojo" para ver u ocultar lo que se escribe.
- * Acepta las mismas props que un <input>; el margen inferior del `style` se aplica al contenedor.
- */
 export default function CampoContrasena({ style = {}, className, ...props }) {
   const [ver, setVer] = useState(false);
   const { marginBottom, ...estiloInput } = style;

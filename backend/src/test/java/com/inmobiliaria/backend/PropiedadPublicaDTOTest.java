@@ -9,7 +9,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Lo que el sitio público puede ver: ubicación aproximada, zona de respaldo y precio "Desde" de los complejos. */
 class PropiedadPublicaDTOTest {
 
     private static final double LAT = -31.4201, LNG = -64.4993;
@@ -46,7 +45,7 @@ class PropiedadPublicaDTOTest {
         PropiedadPublicaDTO.configurarSecreto("secreto-de-prueba-numero-uno");
         PropiedadPublicaDTO a = PropiedadPublicaDTO.desde(propiedad(7, false));
         PropiedadPublicaDTO b = PropiedadPublicaDTO.desde(propiedad(7, false));
-        assertEquals(a.latitud(), b.latitud());          // siempre el mismo corrimiento para la misma propiedad
+        assertEquals(a.latitud(), b.latitud());
         assertEquals(a.longitud(), b.longitud());
         double m = metros(LAT, LNG, a.latitud(), a.longitud());
         assertTrue(m > 60 && m < 230, "corrimiento fuera de rango: " + m);

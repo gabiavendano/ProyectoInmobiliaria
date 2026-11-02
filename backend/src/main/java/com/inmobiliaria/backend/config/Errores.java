@@ -1,6 +1,5 @@
 package com.inmobiliaria.backend.config;
 
-/** Utilidad para armar mensajes de error que nunca sean null (Map.of no acepta null). */
 public final class Errores {
     private Errores() {}
 

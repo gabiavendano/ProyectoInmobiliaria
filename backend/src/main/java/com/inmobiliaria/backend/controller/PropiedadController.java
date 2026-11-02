@@ -26,8 +26,6 @@ public class PropiedadController {
     @GetMapping
     public List<Propiedad> listarTodos() { return service.listarTodos(); }
 
-
-    /** Busca la dirección con Google Maps. Si el servidor no tiene clave, responde configurado=false y el panel usa el buscador libre. */
     @GetMapping("/geocodificar")
     public Map<String, Object> geocodificar(@RequestParam String direccion) {
         Map<String, Object> out = new java.util.LinkedHashMap<>();
@@ -38,7 +36,6 @@ public class PropiedadController {
         return out;
     }
 
-    /** Saca las coordenadas de un link de Google Maps (también los cortos). */
     @GetMapping("/coordenadas-link")
     public Map<String, Object> coordenadasLink(@RequestParam String link) {
         Map<String, Object> out = new java.util.LinkedHashMap<>();
@@ -49,7 +46,6 @@ public class PropiedadController {
     @GetMapping("/publicas")
     public List<PropiedadPublicaDTO> listarPublicas() { return service.listarDisponiblesParaWeb(); }
 
-    // Público: fechas ocupadas de un alquiler temporario (solo desde/hasta, sin datos de personas)
     @GetMapping("/publicas/{id}/ocupacion")
     public List<Map<String, Object>> ocupacionPublica(@PathVariable Integer id) {
         return service.buscarPorId(id)
@@ -78,7 +74,6 @@ public class PropiedadController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-
     @PatchMapping("/{id}/estado")
     public ResponseEntity<Propiedad> estado(@PathVariable Integer id, @RequestBody Map<String, String> body) {
         return service.cambiarEstado(id, body.get("estado"))
@@ -86,13 +81,11 @@ public class PropiedadController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    /** Unidades de un complejo (todas, cualquiera sea su estado). */
     @GetMapping("/{id}/unidades")
     public List<Map<String, Object>> unidades(@PathVariable Integer id) {
         return service.listarUnidades(id);
     }
 
-    /** Crea varias unidades de una vez: {cantidad, prefijo, tipoInmueble, precio}. */
     @PostMapping("/{id}/unidades/generar")
     public List<Map<String, Object>> generarUnidades(@PathVariable Integer id, @RequestBody Map<String, Object> body) {
         int cantidad;

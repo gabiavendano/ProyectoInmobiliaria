@@ -7,13 +7,6 @@ import java.util.Deque;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Límite de intentos en memoria (sin librerías externas) para frenar la fuerza bruta en login y
- * el registro masivo de cuentas. Se reinicia al reiniciar el servidor, que alcanza para este sistema.
- *
- *  - Login: máx. 5 intentos FALLIDOS cada 15 minutos por (IP + usuario).
- *  - Registro: máx. 5 altas por hora por IP.
- */
 @Component
 public class LimiteIntentos {
 
@@ -38,7 +31,6 @@ public class LimiteIntentos {
     private static void anotar(Map<String, Deque<Long>> mapa, String clave, long ahora) {
         Deque<Long> d = mapa.computeIfAbsent(clave, k -> new ArrayDeque<>());
         synchronized (d) { d.addLast(ahora); }
-        // limpieza oportunista para que el mapa no crezca sin límite
         if (mapa.size() > 10_000) mapa.entrySet().removeIf(e -> e.getValue().isEmpty());
     }
 

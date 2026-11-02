@@ -17,7 +17,6 @@ const CATEGORIAS_INGRESO = ["Alquiler", "Reserva", "Seña", "Depósito en Garant
 const CATEGORIAS_EGRESO = ["Expensas Ordinarias", "Expensas Extraordinarias", "Impuestos (Rentas/Muni)", "Servicios (Luz/Gas/Agua)", "Reparación / Plomería", "Electricidad", "Mantenimiento / Jardinería", "Honorarios Profesionales", "Seguro", "Otro"];
 const MEDIOS_PAGO = ["Transferencia Bancaria", "Efectivo (Caja)", "Cheque", "Mercado Pago", "Retención / Descuento"];
 
-// Datos del formulario a partir de un movimiento existente (edición)
 const desdeMovimiento = (m) => ({
   ...VACIO,
   fecha: m.fecha || VACIO.fecha,
@@ -51,7 +50,7 @@ function FinanzasForm({ movimiento, onGuardado, onCancelar }) {
   };
 
   const handleTab = (tab) => {
-    if (editando) return;   // al editar no se cambia el tipo de movimiento
+    if (editando) return;
     setTabActual(tab);
     setForm(prev => ({ ...prev, estado: tab === 'Transferencia' ? 'Programado' : 'Completado' }));
   };
@@ -108,7 +107,6 @@ function FinanzasForm({ movimiento, onGuardado, onCancelar }) {
   return (
     <div className="card animation-fade-in" style={{padding: 0, overflow: 'hidden'}}>
       
-      {/* ======================= ENCABEZADO CON BOTÓN VOLVER ======================= */}
       <div className="card-header" style={{backgroundColor: 'var(--color-negro)', color: 'white', margin: 0, padding: '20px 30px'}}>
         <span className="card-title" style={{fontSize: '1.3rem', color: 'white'}}>
            <i className="fa-solid fa-money-bill-transfer"></i> {editando ? "Editar Movimiento Financiero" : "Carga de Movimiento Financiero"}

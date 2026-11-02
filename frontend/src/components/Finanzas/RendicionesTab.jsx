@@ -14,7 +14,6 @@ const ESTADO = {
   Anulada: { fondo: "#EEEEEE", color: "#757575", icono: "fa-ban", texto: "Anulada" },
 };
 
-/** Propietarios y Rendiciones: estado de cuenta por propietario, historial por propiedad y generación de la rendición mensual. */
 export default function RendicionesTab({ onCambio }) {
   const [contratos, setContratos] = useState([]);
   const [rendiciones, setRendiciones] = useState([]);
@@ -47,7 +46,6 @@ export default function RendicionesTab({ onCambio }) {
     return [...m.entries()].map(([id, nombre]) => ({ id, nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre));
   }, [contratos]);
 
-  // Selección derivada: si no se eligió nada, se usa el primero
   const propietario = propietarios.find((p) => String(p.id) === String(idProp)) || propietarios[0] || null;
   const susPropiedades = useMemo(() => {
     if (!propietario) return [];
@@ -58,27 +56,23 @@ export default function RendicionesTab({ onCambio }) {
   }, [contratos, propietario]);
   const propiedad = susPropiedades.find((p) => String(p.id) === String(propiedadSel)) || susPropiedades[0] || null;
 
-  // Moneda por defecto: la de los alquileres del propietario (si todos están en una misma moneda, esa; si no, pesos)
   const monedasProp = new Set(contratos.filter((c) => c.vendedorPropietario?.idPersona === propietario?.id).map(monedaDeContrato));
   const moneda = monedaSel || (monedasProp.size === 1 ? [...monedasProp][0] : "ARS");
 
   const cambiarPropietario = (v) => { setIdProp(v); setMonedaSel(null); setPropiedadSel(""); setPrev(null); setAviso(""); };
 
   const rendDelPropietario = rendiciones.filter((r) => r.propietario?.idPersona === propietario?.id);
-  // Historial de la propiedad: las rendiciones que la incluyen, con el total de ESA propiedad
   const historial = useMemo(() => {
     if (!propiedad) return [];
     return rendDelPropietario
       .filter((r) => (r.propiedadesNombres || []).includes(propiedad.titulo))
       .map((r) => ({ r, total: (r.lineas || []).filter((l) => String(l.descripcion).startsWith(propiedad.titulo)).reduce((t, l) => t + Number(l.monto), 0) }))
       .sort((a, b) => b.r.idRendicion - a.r.idRendicion);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rendiciones, propiedad, propietario]);
 
   const suma = (a) => a.reduce((t, x) => t + x.monto, 0);
   const total = prev ? Number(prev.subtotal) - suma(gastos) - suma(adelantos) : 0;
 
-  // Rendición "en borrador" con la forma de una guardada, para ver el PDF antes de confirmar
   const borrador = () => ({
     propietario: { nombreCompleto: propietario?.nombre }, mesAno: mes, moneda, comprobante: "VISTA PREVIA (sin guardar)",
     fechaRender: new Date().toISOString().slice(0, 10), estado: "Pendiente", totalNeto: total,
@@ -96,7 +90,6 @@ export default function RendicionesTab({ onCambio }) {
     } catch (e) { setAviso(msgError(e)); return null; }
   };
 
-  // Un solo clic: calcula (si hace falta) y abre la vista previa del PDF
   const verPreviewPdf = async () => {
     let datos = prev;
     if (!datos || datos.cobros === 0) { datos = await calcular(); if (!datos || datos.cobros === 0) return; }

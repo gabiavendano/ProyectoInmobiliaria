@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nueva consulta</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4f5f7;font-family:Arial,Helvetica,sans-serif;color:#222222;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f5f7;">
+    <tr>
+      <td align="center" style="padding:24px 12px;">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;background-color:#ffffff;border-radius:8px;">
+          <tr>
+            <td style="padding:20px 24px;border-bottom:3px solid #d32f2f;">
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td style="padding-right:12px;"><img src="cid:logo" width="56" height="56" alt="Inmobiliaria Del Castillo" style="display:block;border:0;"></td>
+                  <td style="font-size:18px;font-weight:bold;color:#141414;">Inmobiliaria Del Castillo</td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:24px;">
+              <p style="margin:0 0 6px 0;font-size:20px;font-weight:bold;color:#141414;">Nueva consulta desde el sitio web</p>
+              <p style="margin:0 0 20px 0;font-size:13px;color:#666666;" th:text="'Recibida el ' + ${fecha}">Recibida el 01/01/2026 10:00</p>
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:14px;">
+                <tr>
+                  <td style="padding:6px 0;width:150px;color:#666666;">Cliente</td>
+                  <td style="padding:6px 0;font-weight:bold;" th:text="${consulta.nombre()}">Nombre del cliente</td>
+                </tr>
+                <tr>
+                  <td style="padding:6px 0;color:#666666;">Email</td>
+                  <td style="padding:6px 0;" th:text="${consulta.email()}">cliente@correo.com</td>
+                </tr>
+                <tr th:if="${consulta.telefono() != null and !#strings.isEmpty(consulta.telefono())}">
+                  <td style="padding:6px 0;color:#666666;">Teléfono</td>
+                  <td style="padding:6px 0;" th:text="${consulta.telefono()}">3541 000000</td>
+                </tr>
+                <tr th:if="${consulta.propiedad() != null}">
+                  <td style="padding:6px 0;color:#666666;">Propiedad</td>
+                  <td style="padding:6px 0;" th:text="${consulta.propiedad()}">Casa en Villa Carlos Paz</td>
+                </tr>
+                <tr th:if="${consulta.horarioPreferido() != null}">
+                  <td style="padding:6px 0;color:#666666;">Horario preferido</td>
+                  <td style="padding:6px 0;" th:text="${consulta.horarioPreferido()}">Por la tarde</td>
+                </tr>
+              </table>
+              <p style="margin:20px 0 6px 0;font-size:13px;color:#666666;">Mensaje</p>
+              <p style="margin:0;padding:14px;background-color:#f8fafc;border:1px solid #e0e4e8;border-radius:6px;font-size:14px;line-height:1.5;white-space:pre-line;" th:text="${consulta.mensaje()}">Texto de la consulta</p>
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:24px;">
+                <tr>
+                  <td style="background-color:#d32f2f;border-radius:6px;">
+                    <a th:href="${urlPanel}" href="http://localhost:5173" style="display:inline-block;padding:12px 22px;color:#ffffff;font-size:14px;font-weight:bold;text-decoration:none;">Responder desde el panel</a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:16px 24px;font-size:12px;color:#888888;border-top:1px solid #eeeeee;">Mensaje automático del sistema de gestión. Villa Carlos Paz, Córdoba.</td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

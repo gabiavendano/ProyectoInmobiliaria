@@ -7,18 +7,12 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Traduce los errores de la base de datos (PostgreSQL) a mensajes claros para el usuario:
- * qué campo falta, qué dato está duplicado o qué registro lo está usando.
- * Se guía por el código SQLSTATE, que no depende del idioma del servidor.
- */
 public final class MensajesBaseDatos {
     private MensajesBaseDatos() {}
 
     private static final Pattern ENTRE_COMILLAS = Pattern.compile("[\"«“]([^\"»”]+)[\"»”]");
     private static final Pattern CLAVE_VALOR = Pattern.compile("\\(([^)]+)\\)=\\(([^)]*)\\)");
 
-    /** Nombres legibles de columnas y tablas frecuentes; el resto se arma a partir del nombre técnico. */
     private static final Map<String, String> NOMBRES = new LinkedHashMap<>();
     static {
         NOMBRES.put("dni_cuit", "DNI/CUIT"); NOMBRES.put("cuit_cuil", "CUIT/CUIL"); NOMBRES.put("nombre_completo", "nombre");
@@ -62,13 +56,11 @@ public final class MensajesBaseDatos {
         return t;
     }
 
-    /** Detalle técnico para el log del servidor (nunca se manda al usuario). */
     public static String detalleTecnico(Throwable e) {
         SQLException s = sqlDe(e);
         return "SQLSTATE=" + (s != null ? s.getSQLState() : "?") + " · " + Errores.msg(raiz(e)).replace('\n', ' ');
     }
 
-    /** Mensaje para el usuario, según el tipo de violación. */
     public static String mensaje(Throwable e) {
         SQLException s = sqlDe(e);
         String estado = s != null ? s.getSQLState() : "";
@@ -77,10 +69,10 @@ public final class MensajesBaseDatos {
         String primero = comillas.find() ? comillas.group(1) : null;
 
         switch (estado == null ? "" : estado) {
-            case "23502": {  // campo obligatorio vacío
+            case "23502": {
                 return "Falta completar un dato obligatorio: " + legible(primero) + ".";
             }
-            case "23505": {  // dato duplicado
+            case "23505": {
                 Matcher kv = CLAVE_VALOR.matcher(texto);
                 if (kv.find()) {
                     String campo = legible(kv.group(1).split(",")[0]);
@@ -88,8 +80,7 @@ public final class MensajesBaseDatos {
                 }
                 return "Ya existe otro registro con esos mismos datos.";
             }
-            case "23503": {  // clave foránea
-                // La tabla que lo usa es la última nombrada en el mensaje ("... is still referenced from table «x»")
+            case "23503": {
                 Matcher t = Pattern.compile("(?:tabla|table)\\s+[\"«“]([^\"»”]+)[\"»”]").matcher(texto);
                 String tabla = null;
                 while (t.find()) tabla = legible(t.group(1));
@@ -98,19 +89,19 @@ public final class MensajesBaseDatos {
                     return "No se puede eliminar ni modificar: todavía está en uso" + (tabla != null ? " en " + tabla : "") + ".";
                 return "Uno de los datos elegidos (propiedad, persona u otro) ya no existe o no es válido. Actualizá la pantalla y volvé a elegirlo.";
             }
-            case "23514": {  // restricción CHECK (por ejemplo, lista de monedas)
+            case "23514": {
                 String restriccion = null;
                 Matcher c = ENTRE_COMILLAS.matcher(texto);
                 while (c.find()) restriccion = c.group(1);
                 return "La base de datos no acepta uno de los valores cargados (restricción «" + (restriccion != null ? restriccion : "desconocida")
                     + "»). Si cambió una lista de opciones, como la moneda, reiniciá el backend para que se actualice.";
             }
-            case "22001": {  // texto demasiado largo
+            case "22001": {
                 Matcher lim = Pattern.compile("\\((\\d+)\\)").matcher(texto);
                 return "Un texto es demasiado largo para el campo donde se guarda"
                     + (lim.find() ? " (máximo " + lim.group(1) + " caracteres)" : "") + ". Acortalo e intentá de nuevo.";
             }
-            case "22003": {  // número fuera de rango
+            case "22003": {
                 return "Un número es demasiado grande para el campo donde se guarda.";
             }
             default:

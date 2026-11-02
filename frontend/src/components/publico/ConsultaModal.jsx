@@ -1,10 +1,5 @@
-// src/components/publico/ConsultaModal.jsx
-// Formulario para que un cliente registrado le envíe una consulta a la inmobiliaria sobre una propiedad.
-// Se guarda en el backend (POST /api/consultas) y aparece en el panel de agentes, en "Leads Web".
 import { apiFetch } from "../../services/api";
 import { useState, useEffect } from 'react';
-
-
 
 export default function ConsultaModal({ prop, telefonoInicial = '', onClose, onEnviada }) {
     const [mensaje, setMensaje] = useState(
@@ -18,7 +13,6 @@ export default function ConsultaModal({ prop, telefonoInicial = '', onClose, onE
 
     const frenar = (e) => e.stopPropagation();
 
-    // Escape cierra la ventana
     useEffect(() => {
         const onKey = (e) => { if (e.key === 'Escape') onClose(); };
         window.addEventListener('keydown', onKey);

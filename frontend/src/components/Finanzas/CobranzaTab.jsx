@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { getPropiedades, getContratos, getCobros, getCargos, registrarCobro, anularCobro } from "../../services/api";
-import { fmtMonto, mesActual, hoyIso, fechaVencimiento, difMeses, sumarMeses, nombreMes, calcularCobro, estadoMes, esAlquilerMes, etiquetaCobro } from "../../utils/finanzas";
+import { fmtMonto, mesActual, hoyIso, fechaVencimiento, difMeses, sumarMeses, nombreMes, calcularCobro, desgloseMora, estadoMes, esAlquilerMes, etiquetaCobro } from "../../utils/finanzas";
 import { fmtFecha } from "../../utils/personas";
 import { esContenedor } from "../../utils/propiedad";
 import { pdfRecibo } from "../../utils/pdfFinanzas";
@@ -14,7 +14,6 @@ const esAlquilerAnual = (c) => c.tipoContrato === "Locacion" && c.estadoContrato
 const mesDe = (iso) => String(iso || "").slice(0, 7);
 const msgError = (e) => e?.response?.data?.error || e?.message || "Error inesperado";
 
-/** Cobranza Inquilino: liquidación mensual (alquiler + mora + servicios) con recibo oficial correlativo. */
 export default function CobranzaTab({ onCambio }) {
   const [propiedades, setPropiedades] = useState([]);
   const [contratos, setContratos] = useState([]);
@@ -29,15 +28,15 @@ export default function CobranzaTab({ onCambio }) {
   const [vencManual, setVencManual] = useState(null);
   const [fechaPago, setFechaPago] = useState(hoyIso());
   const [verAjuste, setVerAjuste] = useState(false);
-  const [esperadoManual, setEsperadoManual] = useState(null);   // alquiler total del mes (si se corrige a mano)
-  const [importeManual, setImporteManual] = useState(null);     // lo que se cobra en este pago
-  const [concepto, setConcepto] = useState("Alquiler");         // Alquiler | Indemnización por rescisión | Otro
+  const [esperadoManual, setEsperadoManual] = useState(null);
+  const [importeManual, setImporteManual] = useState(null);
+  const [concepto, setConcepto] = useState("Alquiler");
   const [otroTexto, setOtroTexto] = useState("");
   const [pctManual, setPctManual] = useState(null);
   const [moraInmo, setMoraInmo] = useState(false);
   const [medioPago, setMedioPago] = useState(MEDIOS[0]);
   const [obs, setObs] = useState("");
-  const [excluidos, setExcluidos] = useState([]);       // servicios que NO se cobran este mes
+  const [excluidos, setExcluidos] = useState([]);
   const [guardando, setGuardando] = useState(false);
   const [pdf, setPdf] = useState(null);
   const [aviso, setAviso] = useState("");
@@ -54,7 +53,6 @@ export default function CobranzaTab({ onCambio }) {
   const vigentes = useMemo(() => cobros.filter((l) => !l.anulada), [cobros]);
   const contratoDe = (idProp) => contratos.find((c) => c.propiedad?.idPropiedad === idProp) || null;
 
-  // Propiedad / Complejo -> Unidad / Locatario
   const opciones = useMemo(() => {
     const complejos = propiedades.filter(esContenedor).map((p) => ({ p, unidades: propiedades.filter((u) => u.idComplejo === p.idPropiedad).sort((a, b) => String(a.titulo).localeCompare(String(b.titulo), "es", { numeric: true })) }));
     const sueltas = propiedades.filter((p) => !esContenedor(p) && !p.idComplejo && contratos.some((c) => c.propiedad?.idPropiedad === p.idPropiedad)).map((p) => ({ p, unidades: [p] }));
@@ -71,7 +69,6 @@ export default function CobranzaTab({ onCambio }) {
     .sort((a, b) => b.mesAnoLiquidado.localeCompare(a.mesAnoLiquidado) || b.idLiquidacion - a.idLiquidacion)[0] : null;
   const baseSugerida = contrato ? (ultimoCobro ? Number(ultimoCobro.montoAlquilerMes ?? ultimoCobro.montoAlquilerBase) : Number(contrato.alqCanonMonto || contrato.montoTotalOperacion || 0)) : 0;
 
-  // Estado del alquiler del mes: un mes puede cobrarse en varios pagos (a cuenta y saldo)
   const est = contrato ? estadoMes(vigentes, contrato.idOperacion, mes, baseSugerida) : null;
   const esperado = esperadoManual != null ? (Number(esperadoManual) || 0) : (est ? est.esperado : 0);
   const pagadoMes = est ? est.pagado : 0;
@@ -84,7 +81,6 @@ export default function CobranzaTab({ onCambio }) {
   const mesEnvio = esAlq ? mes : String(fechaPago).slice(0, 7);
   const conceptoEnviado = esAlq ? "Alquiler" : (concepto === "Otro" ? otroTexto.trim() : concepto);
 
-  // Ajuste de índice
   const ini = mesDe(contrato?.alqFechaInicio || contrato?.fechaInicio);
   const n = Number(contrato?.frecuenciaAjusteMeses) || 0;
   const indice = contrato?.indiceAjuste;
@@ -93,7 +89,6 @@ export default function CobranzaTab({ onCambio }) {
   const requiereActualizacion = usaIndice && k > 0 && k % n === 0;
   const proximoAumento = usaIndice ? sumarMeses(ini, (Math.floor(Math.max(k, 0) / n) + (k % n === 0 && k > 0 ? 0 : 1)) * n) : null;
 
-  // Meses anteriores con saldo sin cobrar (deuda previa)
   const adeudados = [];
   let deudaPrevia = 0;
   if (contrato) for (let i = 1; i <= 12; i++) {
@@ -115,7 +110,6 @@ export default function CobranzaTab({ onCambio }) {
   const cambiarUnidad = (v) => { setUnidadId(v); reiniciar(); };
   const cambiarMes = (v) => { if (v) { setMes(v); reiniciar(); } };
 
-  // Borrador del recibo con la forma de un cobro guardado (el N° se asigna recién al confirmar)
   const borrador = () => ({
     numeroRecibo: null, moneda: mon, fechaPagoReal: fechaPago, mesAnoLiquidado: mesEnvio, medioPago,
     concepto: conceptoEnviado, pagoParcial: esAlq && Number(importe) < esperado - 0.005,
@@ -127,7 +121,6 @@ export default function CobranzaTab({ onCambio }) {
   const limpio = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
   const nombreArchivo = (num) => `Recibo_${num || mesEnvio}_${limpio(unidad?.titulo)}_${limpio(inquilino)}.pdf`;
 
-  // Paso 1: validar y mostrar la vista previa del recibo (todavía no se guarda nada)
   const generarVistaPrevia = async () => {
     if (guardando || !contrato || !calc) return;
     if (!(Number(importe) > 0)) { setAviso(esAlq ? "Indicá el importe que se cobra ahora (mayor a cero)." : "El importe debe ser mayor a cero."); return; }
@@ -142,7 +135,6 @@ export default function CobranzaTab({ onCambio }) {
     setPdf({ doc: await pdfRecibo(borrador()), titulo: "Vista Previa del Recibo Oficial", archivo: nombreArchivo(), preview: true });
   };
 
-  // Paso 2: confirmar en la vista previa -> registra el cobro, descarga el recibo definitivo
   const confirmar = async () => {
     if (guardando || !contrato) return;
     setGuardando(true);
@@ -185,7 +177,7 @@ export default function CobranzaTab({ onCambio }) {
 
       <div className="form-row">
         <div className="form-group" style={{ flex: 2 }}><label>1. Seleccionar Propiedad</label>
-          <select value={opcion?.p.idPropiedad ?? ""} onChange={(e) => cambiarPropiedad(e.target.value)}>
+          <select data-testid="cobro-propiedad" value={opcion?.p.idPropiedad ?? ""} onChange={(e) => cambiarPropiedad(e.target.value)}>
             {opciones.length === 0 && <option value="">No hay alquileres vigentes</option>}
             {opciones.map((o) => <option key={o.p.idPropiedad} value={o.p.idPropiedad}>{o.p.titulo} ({esContenedor(o.p) ? o.unidades.length : 1} uni.)</option>)}
           </select>
@@ -204,7 +196,7 @@ export default function CobranzaTab({ onCambio }) {
           <div style={{ display: "flex", gap: 20, fontSize: "0.9rem", flexWrap: "wrap" }}>
             <span><strong>Ajuste:</strong> {usaIndice ? `Cada ${n} meses (${indice})` : "Sin ajuste (canon fijo)"}</span>
             {usaIndice && <span><strong>Próximo Aumento:</strong> <span style={{ color: requiereActualizacion ? "#D32F2F" : "inherit", fontWeight: requiereActualizacion ? "bold" : "normal", marginLeft: 5 }}>{nombreMes(proximoAumento)}</span></span>}
-            <span><strong>Mora diaria:</strong> {(Number(contrato.interestMoraDiario || 0) * 100).toLocaleString("es-AR", { maximumFractionDigits: 4 })} %</span>
+            <span data-testid="cobro-tasa"><strong>Mora diaria:</strong> {(Number(contrato.interestMoraDiario || 0) * 100).toLocaleString("es-AR", { maximumFractionDigits: 4 })} %</span>
             <span><strong>Administración:</strong> {Number(contrato.alqPorcentajeAdministracion ?? 10).toLocaleString("es-AR")} %</span>
             {requiereActualizacion && <span style={{ color: "#D32F2F", fontWeight: "bold" }}><i className="fa-solid fa-triangle-exclamation"></i> ¡Requiere actualizar índice este mes! Corregí el alquiler del mes.</span>}
           </div>
@@ -248,9 +240,9 @@ export default function CobranzaTab({ onCambio }) {
 
       <div className="form-row" style={{ backgroundColor: "#F8FAFC", padding: 20, borderRadius: 8, border: "1px solid var(--color-gris-borde)", opacity: bloqueado ? 0.6 : 1 }}>
         {esAlq && <div className="form-group"><label>Alquiler del mes ({mon})</label><input type="number" min="0" value={esperadoManual ?? String(esperado || "")} disabled={bloqueado} onChange={(e) => { setEsperadoManual(e.target.value); setImporteManual(null); }} /></div>}
-        <div className="form-group"><label>{esAlq ? `Importe a cobrar ahora (${mon})` : `Importe (${mon})`}</label><input type="number" min="0" value={importe} disabled={bloqueado} onChange={(e) => setImporteManual(e.target.value)} style={{ fontWeight: "bold" }} /></div>
-        {esAlq && <div className="form-group"><label>Vencimiento</label><input type="date" value={venc} disabled={bloqueado} onChange={(e) => setVencManual(e.target.value)} /></div>}
-        <div className="form-group"><label>Fecha Pago</label><input type="date" max={hoyIso()} value={fechaPago} disabled={bloqueado} onChange={(e) => setFechaPago(e.target.value)} /></div>
+        <div className="form-group"><label>{esAlq ? `Importe a cobrar ahora (${mon})` : `Importe (${mon})`}</label><input data-testid="cobro-importe" type="number" min="0" value={importe} disabled={bloqueado} onChange={(e) => setImporteManual(e.target.value)} style={{ fontWeight: "bold" }} /></div>
+        {esAlq && <div className="form-group"><label>Vencimiento</label><input data-testid="cobro-vencimiento" type="date" value={venc} disabled={bloqueado} onChange={(e) => setVencManual(e.target.value)} /></div>}
+        <div className="form-group"><label>Fecha Pago</label><input data-testid="cobro-fecha-pago" type="date" max={hoyIso()} value={fechaPago} disabled={bloqueado} onChange={(e) => setFechaPago(e.target.value)} /></div>
       </div>
       {esAlq && contrato && !completo && Number(importe) > 0 && Number(importe) < saldo - 0.005 && (
         <p style={{ color: "#E65100", fontSize: "0.85rem", margin: "8px 0 0" }}><i className="fa-solid fa-circle-info"></i> Pago a cuenta: después de este cobro quedan <strong>{fmtMonto(r2(saldo - Number(importe)), mon)}</strong> pendientes del alquiler de {nombreMes(mes)}. El recibo lo va a indicar.</p>
@@ -258,8 +250,8 @@ export default function CobranzaTab({ onCambio }) {
 
       {esAlq && (
         <div className="form-row" style={{ marginTop: 25, alignItems: "flex-end" }}>
-          <div className="form-group" style={{ flex: 0.5 }}><label>Días Mora</label><input type="text" value={calc ? calc.dias : 0} disabled style={{ fontWeight: "bold", textAlign: "center" }} /></div>
-          <div className="form-group"><label>Interés de Mora</label><input type="text" value={fmtMonto(calc ? calc.mora : 0, mon)} disabled style={{ color: "var(--color-rojo)", fontWeight: "bold" }} /></div>
+          <div className="form-group" style={{ flex: 0.5 }}><label htmlFor="cobro-dias-mora">Días Mora</label><input id="cobro-dias-mora" data-testid="cobro-dias-mora" type="text" value={calc ? calc.dias : 0} disabled style={{ fontWeight: "bold", textAlign: "center" }} /></div>
+          <div className="form-group"><label htmlFor="cobro-mora">Interés de Mora</label><input id="cobro-mora" data-testid="cobro-mora" type="text" value={fmtMonto(calc ? calc.mora : 0, mon)} disabled style={{ color: "var(--color-rojo)", fontWeight: "bold" }} /></div>
           <div className="form-group">
             <label>Servicios Prorrateados <span style={{ fontSize: "0.7rem", color: "green" }}>(Importado aut.)</span></label>
             <input type="text" value={fmtMonto(montoServicios, mon)} disabled style={{ color: "#E65100", fontWeight: "bold" }} />
@@ -270,6 +262,21 @@ export default function CobranzaTab({ onCambio }) {
           </div>
         </div>
       )}
+
+      {contrato && esAlq && !bloqueado && calc && calc.dias > 0 && Number(contrato.interestMoraDiario) > 0 && (() => {
+        const d = desgloseMora({ base: importe, tasa: contrato.interestMoraDiario, dias: calc.dias, vencimiento: venc });
+        const pctTxt = `${(Number(contrato.interestMoraDiario) * 100).toLocaleString("es-AR", { maximumFractionDigits: 4 })} %`;
+        return (
+          <div data-testid="cobro-desglose-mora" style={{ marginTop: 12, padding: "12px 15px", background: "#FFF8F8", border: "1px solid #EF9A9A", borderRadius: 8, fontSize: "0.9rem" }}>
+            <strong style={{ color: "var(--color-rojo)" }}><i className="fa-solid fa-clock"></i> Desglose de la mora ({calc.dias} día(s) de atraso desde el {fmtFecha(venc)})</strong>
+            <div style={{ display: "flex", gap: 20, flexWrap: "wrap", marginTop: 6 }}>
+              <span>Mora diaria: <strong data-testid="cobro-mora-diaria">{fmtMonto(d.moraDiaria, mon)}</strong> ({pctTxt} de {fmtMonto(importe, mon)})</span>
+              <span data-testid="cobro-formula" style={{ fontFamily: "monospace" }}>{calc.dias} días × {pctTxt} × {fmtMonto(importe, mon)} = {fmtMonto(d.mora, mon)}</span>
+              <span>Alquiler + mora: <strong data-testid="cobro-alquiler-mas-mora">{fmtMonto(calc.total, mon)}</strong></span>
+            </div>
+          </div>
+        );
+      })()}
 
       {contrato && esAlq && !bloqueado && calc && calc.dias > 0 && !(Number(contrato.interestMoraDiario) > 0) && (
         <p style={{ color: "#E65100", fontSize: "0.85rem", margin: "8px 0 0" }}><i className="fa-solid fa-circle-info"></i> El pago está {calc.dias} día(s) vencido, pero este contrato no tiene interés de mora diario cargado (0 %). Editá el contrato si corresponde cobrar mora.</p>
@@ -313,7 +320,7 @@ export default function CobranzaTab({ onCambio }) {
       <div style={{ marginTop: 30, padding: 25, backgroundColor: "#E8F5E9", border: "2px dashed #2E7D32", borderRadius: 8, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 20 }}>
         <div>
           <p style={{ margin: 0, fontSize: "0.9rem", color: "#2E7D32", fontWeight: 600 }}>TOTAL A COBRAR ({inquilino || "N/A"})</p>
-          <h2 style={{ margin: 0, color: "#1B5E20", fontSize: "2.2rem" }}>{fmtMonto(totalCobrar, mon)}</h2>
+          <h2 data-testid="cobro-total" style={{ margin: 0, color: "#1B5E20", fontSize: "2.2rem" }}>{fmtMonto(totalCobrar, mon)}</h2>
         </div>
         <button type="button" className="btn btn-rojo" style={{ padding: "15px 30px", fontSize: "1.1rem" }} onClick={generarVistaPrevia} disabled={bloqueado || guardando}>
           <i className="fa-solid fa-eye"></i> Generar Recibo PDF (Vista Previa)

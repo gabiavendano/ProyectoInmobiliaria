@@ -5,10 +5,6 @@ import lombok.Data;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/**
- * Cargo de servicios / expensas a cobrar a un inquilino (resultado de cargar una factura y prorratearla entre unidades).
- * Queda "Pendiente" hasta que se incluye en un cobro de alquiler ("Cobrado") o se anula.
- */
 @Data
 @Entity
 @Table(name = "Cargos_Servicios")
@@ -19,7 +15,6 @@ public class CargoServicio {
     @Column(name = "id_cargo")
     private Integer idCargo;
 
-    /** Unidad o propiedad a la que se le cobra el cargo. */
     @ManyToOne
     @JoinColumn(name = "id_propiedad", nullable = false)
     private Propiedad propiedad;
@@ -33,14 +28,12 @@ public class CargoServicio {
     @Column(name = "monto", nullable = false, precision = 12, scale = 2)
     private BigDecimal monto;
 
-    /** Lectura del medidor / consumo de la unidad (opcional). */
     @Column(name = "medicion", precision = 12, scale = 2)
     private BigDecimal medicion;
 
     @Column(name = "unidad_medida", length = 20)
     private String unidadMedida;
 
-    /** Pendiente, Cobrado o Anulado. */
     @Column(name = "estado", length = 20)
     private String estado = "Pendiente";
 

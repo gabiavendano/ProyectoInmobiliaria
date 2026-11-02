@@ -14,11 +14,6 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import java.util.Map;
 import java.util.NoSuchElementException;
 
-/**
- * Convierte las excepciones que no atrapa cada controlador en respuestas JSON
- * coherentes: {"error": "mensaje"}. Así el frontend siempre recibe el mismo formato
- * y nunca se filtran stack traces.
- */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -38,7 +33,6 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, String>> cuerpoInvalido(HttpMessageNotReadableException e) {
-        // Se busca el nombre del campo en la cadena de errores de lectura (…["tempCheckIn"])
         String texto = Errores.msg(e) + " " + Errores.msg(e.getMostSpecificCause());
         String campo = null;
         java.util.regex.Matcher m = CAMPO_JSON.matcher(texto);
@@ -60,7 +54,6 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(409).body(Map.of("error", MensajesBaseDatos.mensaje(e)));
     }
 
-    // Las excepciones de seguridad se dejan pasar para que las maneje Spring Security (401/403)
     @ExceptionHandler({AccessDeniedException.class, AuthenticationException.class})
     public void seguridad(RuntimeException e) {
         throw e;

@@ -1,8 +1,3 @@
-// Escala de honorarios del Corredor Público Inmobiliario de Córdoba — Ley Provincial 9.445, art. 25.
-// El art. 24 dice que los honorarios se pactan libremente y que la escala rige si hay controversia:
-// por eso el sistema propone estos porcentajes SOLOS, pero se pueden modificar en cada operación.
-// Si la escala cambia, se corrige acá (un solo lugar).
-//   a = parte vendedora / locadora / Parte A      b = parte compradora / locataria / Parte B
 export const ESCALA_LEY_9445 = {
   venta:     { a: 3,  b: 3,  texto: "Venta (casas, departamentos, campos, oficinas, locales, cocheras): 3 % a cargo de cada parte" },
   loteo:     { a: 5,  b: 5,  texto: "Terrenos urbanos, loteos y fraccionamientos: 5 % a cargo de cada parte" },
@@ -13,17 +8,12 @@ export const ESCALA_LEY_9445 = {
 
 const redondear = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 
-// Meses de un contrato de alquiler (un mes = 30,4375 días; 1/1/2026 al 1/1/2028 = 24)
 export const mesesEntre = (ini, fin) => {
   if (!ini || !fin) return 0;
   const dias = (new Date(fin) - new Date(ini)) / 86400000;
   return dias > 0 ? Math.max(1, Math.round(dias / 30.4375)) : 0;
 };
 
-/**
- * Qué escala corresponde, sobre qué importe y en qué moneda, según la pestaña y la propiedad elegida.
- * Devuelve null si todavía faltan datos para calcular.
- */
 export function baseYEscala(tab, form, prop) {
   const num = (v) => { const n = Number(String(v ?? "").replace(",", ".")); return Number.isFinite(n) ? n : 0; };
   let clave, base, moneda, detalle;
@@ -47,10 +37,6 @@ export function baseYEscala(tab, form, prop) {
 
 const aTexto = (n) => (n === null || n === undefined || Number.isNaN(n) ? "" : String(n));
 
-/**
- * Aplica la escala al formulario: porcentajes, montos y total.
- * Si alguien ya modificó los honorarios a mano (honEditado) no se pisan: solo se recalcula el total.
- */
 export function aplicarHonorarios(form, tab, prop) {
   const r = baseYEscala(tab, form, prop);
   if (!r) return form;
@@ -67,7 +53,6 @@ export function aplicarHonorarios(form, tab, prop) {
   return out;
 }
 
-/** Cambió el porcentaje de una parte → recalcula su monto sobre la base. */
 export function cambiarPorcentaje(form, lado, valor) {
   const base = Number(form.honBase) || 0;
   const pct = Number(String(valor).replace(",", "."));
@@ -75,7 +60,6 @@ export function cambiarPorcentaje(form, lado, valor) {
   return { ...form, [`honParte${lado}Porcentaje`]: valor, [`honParte${lado}Monto`]: monto, honEditado: true };
 }
 
-/** Cambió el monto de una parte → recalcula su porcentaje sobre la base (si hay base). */
 export function cambiarMonto(form, lado, valor) {
   const base = Number(form.honBase) || 0;
   const m = Number(String(valor).replace(",", "."));
@@ -83,7 +67,6 @@ export function cambiarMonto(form, lado, valor) {
   return { ...form, [`honParte${lado}Monto`]: valor, [`honParte${lado}Porcentaje`]: pct, honEditado: true };
 }
 
-/** Total de honorarios = suma de las partes que no están anuladas. */
 export function totalHonorarios(form) {
   const n = (v) => { const x = Number(String(v ?? "").replace(",", ".")); return Number.isFinite(x) ? x : 0; };
   const a = form.honParteAEstado === "Anulado" ? 0 : n(form.honParteAMonto);

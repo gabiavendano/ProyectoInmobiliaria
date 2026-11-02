@@ -19,12 +19,9 @@ public class DataSeeder implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DataSeeder.class);
 
-    // Contraseña inicial del admin. Definila con la variable de entorno ADMIN_INITIAL_PASSWORD.
-    // Si no la definís, se genera una aleatoria y se imprime UNA vez en el log al arrancar.
     @Value("${app.seed.admin-password:}")
     private String adminPasswordConfigurada;
 
-    // app.seed.enabled=false evita crear datos de ejemplo (usalo en producción)
     @Value("${app.seed.enabled:true}")
     private boolean seedHabilitado;
 
@@ -46,9 +43,8 @@ public class DataSeeder implements CommandLineRunner {
     @Override
     public void run(String... args) {
         if (!seedHabilitado) return;
-        if (usuarioRepo.count() > 0) return; // ya hay datos
+        if (usuarioRepo.count() > 0) return;
 
-        // ── 1. USUARIO ADMIN ──────────────────────────────────────────────
         UsuarioAutenticacion admin = new UsuarioAutenticacion();
         admin.setUsername("admin");
         String adminPassword = adminPasswordConfigurada;
@@ -66,7 +62,6 @@ public class DataSeeder implements CommandLineRunner {
         admin.setActivo(true);
         usuarioRepo.save(admin);
 
-        // ── 2. PERSONAS DE EJEMPLO ────────────────────────────────────────
         Persona propietario1 = new Persona();
         propietario1.setNombreCompleto("María González");
         propietario1.setDniCuit("27334445558");
@@ -113,7 +108,6 @@ public class DataSeeder implements CommandLineRunner {
         colega1.setRolPrincipal(Persona.RolPrincipal.Colega);
         personaRepo.save(colega1);
 
-        // ── 3. PROPIEDADES DE EJEMPLO ─────────────────────────────────────
         Propiedad prop1 = new Propiedad();
         prop1.setTitulo("Exclusivo Chalet Céntrico de Categoría");
         prop1.setDescripcion("Extraordinario chalet de estilo moderno ubicado en el corazón neurálgico de Villa Carlos Paz...");
@@ -264,7 +258,6 @@ public class DataSeeder implements CommandLineRunner {
         prop5.setBarrio("Centro");
         propiedadRepo.save(prop5);
 
-        // ── 4. CONTRATOS DE EJEMPLO ───────────────────────────────────────
         ContratoOperacion contrato1 = new ContratoOperacion();
         contrato1.setPropiedad(prop3);
         contrato1.setVendedorPropietario(propietario1);
@@ -276,11 +269,10 @@ public class DataSeeder implements CommandLineRunner {
         contrato1.setMonedaOperacion(ContratoOperacion.Moneda.ARS);
         contrato1.setIndiceAjuste(ContratoOperacion.IndiceAjuste.ICL);
         contrato1.setFrecuenciaAjusteMeses(3);
-        contrato1.setInterestMoraDiario(new BigDecimal("0.0005"));
+        contrato1.setInterestMoraDiario(new BigDecimal("0.005"));
         contrato1.setEstadoContrato(ContratoOperacion.EstadoContrato.Vigente);
         contratoRepo.save(contrato1);
 
-        // ── 5. USUARIOS EXTRA ──────────────────────────────────────────────
         UsuarioAutenticacion agente1 = new UsuarioAutenticacion();
         agente1.setUsername("agente1");
         agente1.setPassword(passwordEncoder.encode("agente123"));

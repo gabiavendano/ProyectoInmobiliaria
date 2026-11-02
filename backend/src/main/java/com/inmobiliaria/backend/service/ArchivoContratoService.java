@@ -22,11 +22,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Documentos PDF de una operación / contrato (DNI, garantías, escritura, contrato firmado...).
- * Se guardan en disco (carpeta "uploads/contratos/{id}/docs") y en la base queda el nombre y la ruta.
- * Solo PDF (se comprueba el contenido real), hasta 15 MB cada uno, máximo 30 por operación. Son privados.
- */
 @Service
 public class ArchivoContratoService {
 
@@ -67,7 +62,7 @@ public class ArchivoContratoService {
     }
 
     private static void borrarSilencioso(Path p) {
-        try { Files.deleteIfExists(p); } catch (IOException ignorado) { /* queda suelto */ }
+        try { Files.deleteIfExists(p); } catch (IOException ignorado) {  }
     }
 
     private static Map<String, Object> comoMapa(DocumentoAdjunto d) {

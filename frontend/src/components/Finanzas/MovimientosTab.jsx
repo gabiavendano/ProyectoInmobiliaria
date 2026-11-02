@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { getMovimientos, anularMovimiento } from "../../services/api";
+import { getMovimientos, anularMovimiento, descargarReporteMovimientos } from "../../services/api";
 import { fmtMonto, mesActual } from "../../utils/finanzas";
 import { fmtFecha } from "../../utils/personas";
 import { normalizarMoneda } from "../../utils/monedas";
@@ -11,6 +11,7 @@ export default function MovimientosTab({ version, onNuevo, onEditar }) {
   const [movs, setMovs] = useState([]);
   const [recarga, setRecarga] = useState(0);
   const [aviso, setAviso] = useState("");
+  const [descargando, setDescargando] = useState("");
   const [f, setF] = useState({ mes: mesActual(), tipo: "", estado: "", texto: "" });
 
   useEffect(() => {
@@ -26,7 +27,6 @@ export default function MovimientosTab({ version, onNuevo, onEditar }) {
       && (!f.texto || `${m.persona?.nombreCompleto || ""} ${m.propiedad?.titulo || ""} ${m.conceptoIngreso || ""} ${m.conceptoEgreso || ""} ${m.observaciones || ""}`.toLowerCase().includes(f.texto.toLowerCase())))
     .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || b.idMovimiento - a.idMovimiento), [movs, f]);
 
-  // Totales solo de lo efectivamente realizado (Completado)
   const totales = useMemo(() => {
     const t = {};
     lista.filter((m) => m.estado === "Completado").forEach((m) => {
@@ -45,12 +45,30 @@ export default function MovimientosTab({ version, onNuevo, onEditar }) {
     catch (e) { setAviso(msgError(e)); }
   };
 
+  const descargar = async (formato) => {
+    const mes = f.mes || mesActual();
+    const [anio, numeroMes] = mes.split("-").map(Number);
+    const ultimoDia = String(new Date(anio, numeroMes, 0).getDate()).padStart(2, "0");
+    setDescargando(formato);
+    try {
+      await descargarReporteMovimientos(formato, `${mes}-01`, `${mes}-${ultimoDia}`);
+    } catch (e) {
+      setAviso(e?.response?.status === 403 ? "No tenés permiso para descargar este reporte." : "No se pudo generar el reporte: " + msgError(e));
+    } finally {
+      setDescargando("");
+    }
+  };
+
   const celda = { padding: "10px", textAlign: "left" };
   return (
     <div className="card tab-content active">
       <div className="card-header">
         <span className="card-title"><i className="fa-solid fa-list"></i> Movimientos de caja</span>
-        <button className="btn btn-rojo" onClick={onNuevo}><i className="fa-solid fa-plus"></i> Nuevo movimiento</button>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button className="btn btn-outline" onClick={() => descargar("pdf")} disabled={!!descargando} title="Reporte del mes elegido en PDF"><i className="fa-solid fa-file-pdf"></i> {descargando === "pdf" ? "Generando..." : "PDF"}</button>
+          <button className="btn btn-outline" onClick={() => descargar("xlsx")} disabled={!!descargando} title="Reporte del mes elegido en Excel"><i className="fa-solid fa-file-excel"></i> {descargando === "xlsx" ? "Generando..." : "Excel"}</button>
+          <button className="btn btn-rojo" onClick={onNuevo}><i className="fa-solid fa-plus"></i> Nuevo movimiento</button>
+        </div>
       </div>
 
       <div className="form-row" style={{ alignItems: "flex-end" }}>

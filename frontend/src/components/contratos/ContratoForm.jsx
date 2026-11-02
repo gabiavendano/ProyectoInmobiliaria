@@ -14,38 +14,25 @@ import OpcionesMoneda from "../common/OpcionesMoneda";
 import { simboloMoneda } from "../../utils/monedas";
 import { avisar } from "../../utils/avisos";
 
-// =========================================================================
-// COMPONENTES UI REUTILIZABLES
-// =========================================================================
-
-// =========================================================================
-// ESTADO INICIAL
-// =========================================================================
 const VACIO = {
-  // Datos Generales
   numeroInterno: "", fechaAlta: new Date().toISOString().split('T')[0], 
   estadoOperacion: "Borrador", 
   
   idPropiedad: "",
-  idComprador: "",      // comprador / locatario / huésped / parte B (persona)
-  garantes: [],         // ids de personas garantes (solo alquiler anual)
-  interesMoraDiario: "0.0005",   // fracción diaria: 0.0005 = 0,05 % por día de atraso
+  idComprador: "",
+  garantes: [],
+  interesMoraDiario: "0.0005",
 
-  // Venta
   venPrecio: "", venMoneda: "USD", venFormaPago: "Contado", venAnticipo: "", venCuotas: "", venMontoCuota: "",
   venMontoReserva: "", venFechaPosesion: "", venEscribano: "",
 
-  // Permuta
   perBienesA: "", perBienesB: "", perDiferenciaMonto: "", perDiferenciaMoneda: "USD", perQuienPagaDiferencia: "Parte A", perPropiedadBId: "",
 
-  // Alquiler Anual
   alqFechaInicio: "", alqFechaFin: "", alqDestino: "Vivienda", alqCanonMonto: "", alqCanonMoneda: "ARS", 
   alqIndiceAjuste: "ICL", alqFrecuenciaAjuste: "Trimestral", alqMontoDeposito: "", alqDiaVencimiento: "10", alqPorcentajeAdministracion: "10",
 
-  // Temporario
   tempCheckIn: "", tempCheckOut: "", tempHuespedes: 2, tempPrecioNoche: "", tempPrecioTotal: "", tempMoneda: "ARS", tempSenia: "", tempSeniaPorcentaje: "", tempDeposito: "", tempSeniaCobradaFecha: "", tempSaldoCobradoFecha: "",
 
-  // Honorarios (Ajustado a Ley 9.445 y CPI Córdoba)
   honMoneda: "USD", honBase: "", honEscala: "", honEditado: false,
   honParteAPorcentaje: "", honParteAMonto: "", honParteAEstado: "Pendiente", honParteAFormaPago: "Efectivo",
   honParteACobrado: "", honParteAFechaCobro: "", honParteAComprobante: "", honParteAFechaEmision: "",
@@ -55,16 +42,13 @@ const VACIO = {
   
   hayCoCorretaje: false, coNombre: "", coMatricula: "", coIntervencion: "Representa Comprador",
 
-  // Datos legales del corredor y verificaciones (Ley 25.028)
   matriculaCorredor: "", domicilioCorredor: "", numeroMatriz: "", profesionCorredor: "",
   certDominioInmueble: "", certGarantias: "", fechaFirma: "", condicionesNegocio: "", minutaOperacion: ""
 };
 
-// Estados de la operación que todavía son "preparación": NO bloquean la propiedad (el servidor usa la misma lista)
 const ESTADOS_PREPARACION = ["Borrador", "En preparación", "Documentación pendiente", "Lista para contrato"];
 const ESTADOS_ACTIVOS = ["Firmada", "Vigente"];
 
-// Convierte un contrato guardado al estado del formulario (modo edición)
 const formDesdeContrato = (c) => {
   const f = { ...VACIO };
   const copiar = (k, v) => { if (v !== undefined && v !== null) f[k] = v; };
@@ -77,7 +61,6 @@ const formDesdeContrato = (c) => {
     copiar(`honParte${l}Cobrado`, c[`honParte${l}Cobrado`]); copiar(`honParte${l}FechaCobro`, c[`honParte${l}FechaCobro`]);
     copiar(`honParte${l}Comprobante`, c[`honParte${l}Comprobante`]); copiar(`honParte${l}FechaEmision`, c[`honParte${l}FechaEmision`]);
   });
-  // Operaciones anteriores a la escala automática (sin base guardada) o editadas a mano: no se recalculan solas
   f.honEditado = !!c.honEditadoManual || (c.honBaseCalculo == null && (c.honParteAMonto != null || c.honParteBMonto != null));
   f.idPropiedad = String(c.propiedad?.idPropiedad ?? "");
   f.idComprador = String(c.compradorInquilino?.idPersona ?? "");
@@ -85,10 +68,8 @@ const formDesdeContrato = (c) => {
   f.perPropiedadBId = c.perPropiedadBId ? String(c.perPropiedadBId) : "";
   f.hayCoCorretaje = !!c.esCoCorretaje;
   if (c.estadoOperacion) f.estadoOperacion = c.estadoOperacion;
-  // Seña de un temporario cargada antes en dinero: se muestra como porcentaje del precio total
   if (c.tempSeniaPorcentaje == null && Number(c.tempSenia) > 0 && Number(c.tempPrecioTotal) > 0)
     f.tempSeniaPorcentaje = String(Math.round(Number(c.tempSenia) / Number(c.tempPrecioTotal) * 10000) / 100);
-  // Alquiler anual: el ajuste real sale del índice y la frecuencia guardados (no de los textos de la pantalla)
   if (c.tipoContrato === "Locacion" && !c.tempCheckIn) {
     f.alqIndiceAjuste = c.indiceAjuste === "ICL" || c.indiceAjuste === "IPC" ? c.indiceAjuste : SIN_AJUSTE;
     if (c.frecuenciaAjusteMeses && FRECUENCIA_POR_MESES[c.frecuenciaAjusteMeses]) f.alqFrecuenciaAjuste = FRECUENCIA_POR_MESES[c.frecuenciaAjusteMeses];
@@ -101,7 +82,6 @@ const formDesdeContrato = (c) => {
 };
 const tabDeContrato = (c) => c.tipoContrato === "Compraventa" ? "Venta" : c.tipoContrato === "Permuta" ? "Permuta" : (c.tempCheckIn ? "Temporario" : "Alquiler Anual");
 
-// Noches entre check-in y check-out
 const nochesEntre = (a, b) => {
   if (!a || !b) return 0;
   const d = Math.round((new Date(b) - new Date(a)) / 86400000);
@@ -114,14 +94,11 @@ const totalTemporario = (f) => {
   return n > 0 && p > 0 ? String(Math.round(n * p * 100) / 100) : "";
 };
 
-// Pestaña del formulario → tipo de contrato del backend
 const TIPO_POR_TAB = { "Venta": "Compraventa", "Permuta": "Permuta", "Alquiler Anual": "Locacion", "Temporario": "Locacion" };
-// Desde el DNU 70/2023 el índice y la frecuencia de ajuste se pactan libremente
 const MESES_POR_FRECUENCIA = { Mensual: 1, Bimestral: 2, Trimestral: 3, Cuatrimestral: 4, Semestral: 6, Anual: 12 };
 const FRECUENCIA_POR_MESES = Object.fromEntries(Object.entries(MESES_POR_FRECUENCIA).map(([k, v]) => [v, k]));
 const SIN_AJUSTE = "Sin ajuste";
 
-// Duración del alquiler y fecha del primer ajuste (para mostrar al cargar el contrato)
 const sumarMeses = (iso, n) => {
   if (!iso) return "";
   const d = new Date(iso + "T00:00:00");
@@ -132,11 +109,6 @@ const sumarMeses = (iso, n) => {
 const num = (v) => (v === "" || v === null || v === undefined ? null : Number(v));
 const txt = (v) => (v === "" || v === undefined ? null : v);
 
-/**
- * Convierte el estado plano del formulario al JSON que espera el backend
- * (ContratoOperacion: propiedad / vendedorPropietario / compradorInquilino anidados + tipo).
- * Devuelve { error } si falta algún dato obligatorio.
- */
 function armarContrato(form, tab, propiedades) {
   const tipoContrato = TIPO_POR_TAB[tab];
   if (!tipoContrato) return { error: "Elegí una pestaña de operación (Venta, Permuta, Alquiler o Temporario)." };
@@ -150,7 +122,6 @@ function armarContrato(form, tab, propiedades) {
     return { error: `Seleccioná ${rol}.` };
   }
 
-  // Moneda, monto y fechas según la pestaña
   let moneda, monto, fechaInicio, fechaFin = null;
   if (tab === "Venta") {
     moneda = form.venMoneda; monto = num(form.venPrecio);
@@ -186,9 +157,7 @@ function armarContrato(form, tab, propiedades) {
   }
   if (!fechaInicio) return { error: "Completá la fecha de inicio / alta." };
 
-  // Ajuste (solo alquiler anual): "Fijo" = sin índice
   const esAnual = tab === "Alquiler Anual";
-  // ARS: ICL / IPC / sin ajuste (monto fijo). En dólares no se ajusta.
   const ajusta = esAnual && moneda === "ARS" && (form.alqIndiceAjuste === "ICL" || form.alqIndiceAjuste === "IPC");
   const indiceAjuste = ajusta ? form.alqIndiceAjuste : "Ninguno";
   if (esAnual && (form.garantes || []).map(String).includes(String(form.idComprador)))
@@ -210,31 +179,26 @@ function armarContrato(form, tab, propiedades) {
     frecuenciaAjusteMeses: esAnual && indiceAjuste !== "Ninguno" ? MESES_POR_FRECUENCIA[form.alqFrecuenciaAjuste] : null,
     interesMoraDiario: esAnual ? (num(form.interesMoraDiario) ?? 0) : 0,
 
-    // Venta
     venPrecio: num(form.venPrecio), venMoneda: txt(form.venMoneda), venFormaPago: txt(form.venFormaPago),
     venAnticipo: num(form.venAnticipo), venCuotas: num(form.venCuotas), venMontoCuota: num(form.venMontoCuota),
     venMontoReserva: num(form.venMontoReserva), venFechaPosesion: txt(form.venFechaPosesion), venEscribano: txt(form.venEscribano),
-    // Permuta
     perBienesA: txt(form.perBienesA) || prop.titulo || null,
     perBienesB: txt(form.perBienesB) || propiedades.find(x => String(x.idPropiedad) === String(form.perPropiedadBId))?.titulo || null,
     perDiferenciaMonto: tipoContrato === "Permuta" ? (num(form.perDiferenciaMonto) ?? 0) : null,
     perDiferenciaMoneda: tipoContrato === "Permuta" ? txt(form.perDiferenciaMoneda) : null,
     perQuienPagaDiferencia: tipoContrato === "Permuta" && Number(form.perDiferenciaMonto) > 0 ? txt(form.perQuienPagaDiferencia) : null,
     perPropiedadBId: tipoContrato === "Permuta" && form.perPropiedadBId ? Number(form.perPropiedadBId) : null,
-    // Alquiler anual
     alqFechaInicio: txt(form.alqFechaInicio), alqFechaFin: txt(form.alqFechaFin), alqDestino: txt(form.alqDestino),
     alqCanonMonto: num(form.alqCanonMonto), alqCanonMoneda: txt(form.alqCanonMoneda),
     alqIndiceAjuste: ajusta ? form.alqIndiceAjuste : SIN_AJUSTE, alqFrecuenciaAjuste: ajusta ? txt(form.alqFrecuenciaAjuste) : null, alqMontoDeposito: num(form.alqMontoDeposito),
     alqDiaVencimiento: esAnual ? (num(form.alqDiaVencimiento) ?? 10) : null,
     alqPorcentajeAdministracion: esAnual ? (num(form.alqPorcentajeAdministracion) ?? 10) : null,
-    // Temporario
     tempCheckIn: txt(form.tempCheckIn), tempCheckOut: txt(form.tempCheckOut), tempHuespedes: num(form.tempHuespedes),
     tempPrecioNoche: num(form.tempPrecioNoche), tempPrecioTotal: num(form.tempPrecioTotal), tempMoneda: txt(form.tempMoneda),
     tempSeniaPorcentaje: num(form.tempSeniaPorcentaje),
     tempSenia: num(form.tempSeniaPorcentaje) !== null && num(form.tempPrecioTotal) ? Math.round(num(form.tempPrecioTotal) * num(form.tempSeniaPorcentaje)) / 100 : null,
     tempDeposito: num(form.tempDeposito),
     tempSeniaCobradaFecha: txt(form.tempSeniaCobradaFecha), tempSaldoCobradoFecha: txt(form.tempSaldoCobradoFecha),
-    // Honorarios
     honMoneda: txt(form.honMoneda), honMontoTotal: totalHonorarios(form),
     honBaseCalculo: num(form.honBase), honEscala: txt(form.honEscala), honEditadoManual: !!form.honEditado,
     honParteAPorcentaje: num(form.honParteAPorcentaje), honParteAMonto: num(form.honParteAMonto), honParteAEstado: txt(form.honParteAEstado), honParteAFormaPago: txt(form.honParteAFormaPago),
@@ -242,12 +206,10 @@ function armarContrato(form, tab, propiedades) {
     honParteBPorcentaje: num(form.honParteBPorcentaje), honParteBMonto: num(form.honParteBMonto), honParteBEstado: txt(form.honParteBEstado), honParteBFormaPago: txt(form.honParteBFormaPago),
     honParteBCobrado: num(form.honParteBCobrado), honParteBFechaCobro: txt(form.honParteBFechaCobro), honParteBComprobante: txt(form.honParteBComprobante), honParteBFechaEmision: txt(form.honParteBFechaEmision),
     honColegaPorcentaje: form.hayCoCorretaje ? num(form.honColegaPorcentaje) : null,
-    // Co-corretaje
     esCoCorretaje: !!form.hayCoCorretaje,
     coNombre: form.hayCoCorretaje ? txt(form.coNombre) : null,
     coMatricula: form.hayCoCorretaje ? txt(form.coMatricula) : null,
     coIntervencion: form.hayCoCorretaje ? txt(form.coIntervencion) : null,
-    // Datos legales
     matriculaCorredor: txt(form.matriculaCorredor), domicilioCorredor: txt(form.domicilioCorredor),
     numeroMatriz: txt(form.numeroMatriz), profesionCorredor: txt(form.profesionCorredor),
     certDominioInmueble: txt(form.certDominioInmueble), certGarantias: txt(form.certGarantias),
@@ -266,14 +228,12 @@ function ContratoForm({ onGuardado, contratoEditar, onCancelar }) {
   const [personas, setPersonas] = useState([]);
   const [propiedades, setPropiedades] = useState([]);
 
-  // Carga inicial de datos desde la base
   useEffect(() => {
     const fallas = [];
     getPersonas().then(r => setPersonas(soloClientesReales(r.data))).catch(() => { setPersonas([]); fallas.push("personas"); setErrorCarga(`No se pudieron cargar: ${fallas.join(" y ")}. Revisá que el servidor esté encendido y recargá la página.`); });
     getPropiedades().then(r => setPropiedades(r.data)).catch(() => { setPropiedades([]); fallas.push("propiedades"); setErrorCarga(`No se pudieron cargar: ${fallas.join(" y ")}. Revisá que el servidor esté encendido y recargá la página.`); });
   }, []);
 
-  // Calendario del alquiler temporario: estadías ya cargadas de la propiedad elegida (sin contar esta operación si se está editando)
   const [ocupacion, setOcupacion] = useState({ id: "", datos: [] });
   const idOcupacion = tabActual === "Temporario" ? String(form.idPropiedad || "") : "";
   useEffect(() => {
@@ -286,9 +246,7 @@ function ContratoForm({ onGuardado, contratoEditar, onCancelar }) {
   }, [idOcupacion, contratoEditar?.idOperacion]);
   const ocupadas = ocupacion.id === idOcupacion ? ocupacion.datos : [];
 
-  // Solo se pueden contratar propiedades disponibles (lo exige el backend)
   const propiedadesDisponibles = propiedades.filter(p => (!p.estadoPropiedad || p.estadoPropiedad === "Disponible") && !esContenedor(p));
-  // En el selector principal solo aparecen las que se ofrecen para la operación de la pestaña elegida
   const opDeTab = OPERACION_DE_TAB[tabActual];
   const propiedadesParaTab = propiedadesDisponibles.filter(p => ofreceOperacion(p, opDeTab));
   const propiedadSel = propiedades.find(p => String(p.idPropiedad) === String(form.idPropiedad));
@@ -296,7 +254,6 @@ function ContratoForm({ onGuardado, contratoEditar, onCancelar }) {
   const nombreDuenio = duenio ? duenio.nombreCompleto : (form.idPropiedad ? "La propiedad no tiene propietario" : "Se completa al elegir la propiedad");
   const personasSinDuenio = personas.filter(p => !duenio || p.idPersona !== duenio.idPersona);
 
-  // Campos de partes (reemplazan a los selectores de relleno)
   const campoVendedor = (label) => (
     <div className="form-group"><label>{label}</label><input readOnly value={nombreDuenio} style={{ background: '#f1f5f9' }} /></div>
   );
@@ -323,31 +280,24 @@ function ContratoForm({ onGuardado, contratoEditar, onCancelar }) {
     const val = type === "checkbox" ? checked : value;
     setForm(prev => {
       const next = { ...prev, [name]: val };
-      // Al cambiar de propiedad se traen SIEMPRE su precio y su moneda (así no queda el de la anterior)
       if (name === "idPropiedad") {
         const p = propiedades.find(x => String(x.idPropiedad) === String(val));
         const precio = p?.precio ?? "";
-        // El canon solo se sugiere si la propiedad está publicada para alquiler (si está en venta, su precio NO es un canon)
         const esAlquiler = String(p?.tipoOperacion || "").startsWith("Alquiler");
         next.venPrecio = precio; next.alqCanonMonto = esAlquiler ? precio : "";
-        // Si la propiedad se publica por temporada, su precio es el de cada noche
         next.tempPrecioNoche = p?.tipoOperacion === "AlquilerTemporario" ? precio : "";
         next.tempPrecioTotal = totalTemporario(next);
         if (p?.moneda) { next.venMoneda = p.moneda; next.alqCanonMoneda = p.moneda; next.tempMoneda = p.moneda; next.honMoneda = p.moneda; }
       }
-      // Quien pasa a ser locatario / Parte B no puede seguir figurando como garante ni como propiedad de B de otra persona
       if (name === "idComprador") {
         next.garantes = (prev.garantes || []).filter(g => String(g) !== String(val));
         next.perPropiedadBId = "";
       }
-      // Los honorarios se cobran en la misma moneda que la operación (se puede cambiar después)
       if (["venMoneda", "alqCanonMoneda", "tempMoneda", "perDiferenciaMoneda"].includes(name)) next.honMoneda = val;
-      // Alquiler temporario: precio total = noches × precio por noche (mientras no lo hayas escrito a mano)
       if (["tempCheckIn", "tempCheckOut", "tempPrecioNoche"].includes(name)) {
         const anterior = totalTemporario(prev);
         if (prev.tempPrecioTotal === "" || String(prev.tempPrecioTotal) === anterior) next.tempPrecioTotal = totalTemporario(next);
       }
-      // Honorarios: escala de la Ley 9.445 (se recalculan solos mientras no se toquen a mano)
       if (!name.startsWith("hon") && !name.startsWith("co") && name !== "hayCoCorretaje") {
         const prop = propiedades.find(x => String(x.idPropiedad) === String(next.idPropiedad)) || contratoEditar?.propiedad;
         return aplicarHonorarios(next, tabActual, prop);
@@ -358,10 +308,9 @@ function ContratoForm({ onGuardado, contratoEditar, onCancelar }) {
 
   const [verModelos, setVerModelos] = useState(false);
   const handleTab = (tab) => {
-    if (editando) return;           // el tipo de operación no se cambia una vez guardada
+    if (editando) return;
     setTabActual(tab);
     setVerModelos(false);
-    // Si la propiedad ya elegida no se ofrece para esta operación, se deselecciona (el selector solo lista las que sí)
     const actual = propiedades.find(x => String(x.idPropiedad) === String(form.idPropiedad));
     if (actual && !ofreceOperacion(actual, OPERACION_DE_TAB[tab])) {
       avisar(`"${actual.titulo}" no está ofrecida para esta operación. Elegí otra propiedad o activá esa operación en su ficha.`);
@@ -371,7 +320,6 @@ function ContratoForm({ onGuardado, contratoEditar, onCancelar }) {
     setForm(prev => {
       const p = propiedades.find(x => String(x.idPropiedad) === String(prev.idPropiedad));
       const next = { ...prev };
-      // Al pasar a Alquiler Anual con la propiedad ya elegida, se sugiere su canon si está publicada para alquiler
       if (tab === "Alquiler Anual" && (prev.alqCanonMonto === "" || prev.alqCanonMonto == null) && String(p?.tipoOperacion || "").startsWith("Alquiler")) {
         next.alqCanonMonto = p?.precio ?? "";
         if (p?.moneda) next.alqCanonMoneda = p.moneda;
@@ -419,7 +367,6 @@ function ContratoForm({ onGuardado, contratoEditar, onCancelar }) {
           + (fallos.length ? `\n\nNo se pudo subir:\n- ${fallos.join("\n- ")}\nAbrí la operación con "Editar" para volver a intentarlo.` : ""));
         setForm(VACIO);
         setDocsPend([]);
-        // refrescar propiedades: la contratada puede haber cambiado de estado
         getPropiedades().then(r2 => setPropiedades(r2.data)).catch(() => {});
       }
       if (onGuardado) onGuardado();
@@ -452,9 +399,6 @@ function ContratoForm({ onGuardado, contratoEditar, onCancelar }) {
 
       <form onSubmit={(e) => e.preventDefault()}>
         
-        {/* =========================================================
-            PESTAÑA: MODELOS DE CONTRATOS
-        ========================================================= */}
         {verModelos ? (
           <div className="tab-content active" style={{padding: '40px 25px', textAlign: 'center'}}>
             <i className="fa-solid fa-file-signature" style={{fontSize: '3rem', color: '#D32F2F', marginBottom: '20px'}}></i>
@@ -472,7 +416,6 @@ function ContratoForm({ onGuardado, contratoEditar, onCancelar }) {
                     </div>
                 </a>
 
-                {/* Nuevo Botón: Reserva Ad Referendum */}
                 <a href="/RESERVA AD REFERENDUM.doc" download="RESERVA AD REFERENDUM.doc" className="btn btn-outline" style={{padding: '15px 30px', fontSize: '1.05rem', borderColor: 'var(--color-rojo)', color: 'var(--color-rojo)', display: 'flex', alignItems: 'center', gap: '10px'}}>
                     <i className="fa-regular fa-file-word" style={{fontSize: '1.5rem'}}></i> 
                     <div style={{textAlign: 'left'}}>
@@ -483,9 +426,6 @@ function ContratoForm({ onGuardado, contratoEditar, onCancelar }) {
             </div>
           </div>
         ) : (
-          /* =========================================================
-              CONTENIDO DE OPERACIONES
-          ========================================================= */
           <>
             <div style={{padding: '20px', backgroundColor: '#F8FAFC', borderBottom: '1px solid #eee'}}>
               <div className="form-row" style={{marginBottom: 0}}>
@@ -515,7 +455,6 @@ function ContratoForm({ onGuardado, contratoEditar, onCancelar }) {
               </div>
             </div>
 
-            {/* TAB: VENTA */}
             {tabActual === 'Venta' && (
               <div className="tab-content active" style={{padding: '25px'}}>
                 <h6 style={{color: 'var(--color-rojo)'}}><i className="fa-solid fa-users"></i> Partes Intervinientes</h6>
@@ -547,7 +486,6 @@ function ContratoForm({ onGuardado, contratoEditar, onCancelar }) {
               </div>
             )}
 
-            {/* TAB: PERMUTA */}
             {tabActual === 'Permuta' && (
               <div className="tab-content active" style={{padding: '25px'}}>
                  <h6 style={{color: 'var(--color-rojo)'}}><i className="fa-solid fa-users"></i> Partes Intervinientes</h6>
@@ -558,7 +496,6 @@ function ContratoForm({ onGuardado, contratoEditar, onCancelar }) {
 
                  <h6 style={{color: 'var(--color-rojo)', marginTop: '20px'}}><i className="fa-solid fa-right-left"></i> Intercambio de Bienes</h6>
                  {(() => {
-                   // Propiedades ya cargadas que figuran a nombre de la Parte B y están libres
                    const deB = propiedadesDisponibles.filter(x => form.idComprador && String(x.propietarioActual?.idPersona) === String(form.idComprador) && String(x.idPropiedad) !== String(form.idPropiedad));
                    return (
                      <div className="form-row">
@@ -591,7 +528,6 @@ function ContratoForm({ onGuardado, contratoEditar, onCancelar }) {
               </div>
             )}
 
-            {/* TAB: ALQUILER ANUAL */}
             {tabActual === 'Alquiler Anual' && (
               <div className="tab-content active" style={{padding: '25px'}}>
                 <h6 style={{color: 'var(--color-rojo)'}}><i className="fa-solid fa-users"></i> Partes Intervinientes</h6>
@@ -640,7 +576,6 @@ function ContratoForm({ onGuardado, contratoEditar, onCancelar }) {
               </div>
             )}
 
-            {/* TAB: TEMPORARIO */}
             {tabActual === 'Temporario' && (
               <div className="tab-content active" style={{padding: '25px'}}>
                 <h6 style={{color: 'var(--color-rojo)'}}><i className="fa-solid fa-users"></i> Locador y Huéspedes</h6>
@@ -709,9 +644,6 @@ function ContratoForm({ onGuardado, contratoEditar, onCancelar }) {
             <HonorariosOperacion form={form} setForm={setForm} tab={tabActual} propiedad={propiedadSel} />
 
             <div style={{padding: '0 25px 25px', backgroundColor: '#fff'}}>
-                {/* =========================================================
-                    MÓDULO TRANSVERSAL: CO-CORRETAJE
-                ========================================================= */}
                 <div style={{backgroundColor: '#FFF8F8', padding: '20px', borderRadius: '8px', border: '1px solid #FFCDD2', marginTop: '20px'}}>
                     <div className="checkbox-group" style={{margin: 0}}>
                         <input type="checkbox" id="hayCoCorretaje" name="hayCoCorretaje" checked={form.hayCoCorretaje} onChange={handleChange} style={{transform: 'scale(1.2)'}} />
@@ -742,9 +674,6 @@ function ContratoForm({ onGuardado, contratoEditar, onCancelar }) {
                 </div>
             </div>
 
-            {/* =========================================================
-                DATOS LEGALES DEL CORREDOR (Art. 32 a 36 Ley 25.028) — opcional
-            ========================================================= */}
             <div style={{padding: '15px 25px', borderTop: '2px solid #eee', backgroundColor: '#fff'}}>
                 <button type="button" className="btn btn-outline btn-sm" onClick={() => setLegalAbierto(v => !v)}>
                   <i className={`fa-solid ${legalAbierto ? 'fa-chevron-up' : 'fa-chevron-down'}`}></i> Datos legales y verificaciones del corredor (opcional)
@@ -770,9 +699,6 @@ function ContratoForm({ onGuardado, contratoEditar, onCancelar }) {
                 )}
             </div>
 
-            {/* =========================================================
-                MÓDULO TRANSVERSAL: DOCUMENTACIÓN
-            ========================================================= */}
             <div style={{backgroundColor: '#F8FAFC', padding: '25px', borderRadius: '8px', margin: '25px', border: '1px solid var(--color-gris-borde)', textAlign: 'center'}}>
                 <h6 style={{marginBottom: '15px', color: 'var(--color-negro)'}}><i className="fa-solid fa-folder-open" style={{color:'#D32F2F'}}></i> Documentación de la Operación</h6>
                 <p style={{fontSize: '0.85rem', color: 'var(--color-gris-texto)', marginBottom: '15px'}}>DNIs, garantías, escrituras, reserva o contrato firmado (solo PDF). Arrastralos o elegilos: quedan guardados en el servidor.</p>

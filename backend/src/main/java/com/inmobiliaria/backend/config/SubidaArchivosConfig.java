@@ -13,13 +13,11 @@ import org.springframework.web.multipart.MultipartException;
 
 import java.util.Map;
 
-/** Límites de subida (por defecto Spring solo deja 1 MB) y mensajes claros cuando un archivo no entra. */
 @Configuration
 public class SubidaArchivosConfig {
 
     @Bean
     public MultipartConfigElement multipartConfigElement() {
-        // 15 MB por archivo (PDF), 80 MB por envío (hasta 20 fotos de 10 MB entre varios envíos)
         return new MultipartConfigElement("", 15L * 1024 * 1024, 80L * 1024 * 1024, 0);
     }
 

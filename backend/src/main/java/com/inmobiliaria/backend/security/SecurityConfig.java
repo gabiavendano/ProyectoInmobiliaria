@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -21,38 +22,22 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.util.Arrays;
 import java.util.List;
 
-/**
- * Reglas de acceso de la API.
- *
- *  - Público (sin login): login, registro de clientes y mapa de propiedades públicas.
- *  - Cualquier usuario logueado (CLIENTE/AGENTE/ADMIN): /api/auth/me y favoritos
- *    (el controlador de favoritos valida que cada cliente solo toque los suyos).
- *  - Solo AGENTE o ADMIN: todo el resto (personas, propiedades, contratos,
- *    finanzas, rendiciones, documentos, inquilinos-contratos, PDF).
- *  - Solo ADMIN: endpoints de administración de usuarios en Firebase.
- *
- * Ojo: las reglas se evalúan en orden, la primera que coincide gana.
- */
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
 
     @Autowired
     private JwtAuthenticationFilter jwtFilter;
 
-    // Orígenes permitidos, separados por coma. En producción: app.cors.allowed-origins=https://tu-dominio.com
     @Value("${app.cors.allowed-origins:http://localhost:5173,http://127.0.0.1:5173}")
     private String allowedOrigins;
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
-            // CSRF: la sesión va en cookie HttpOnly, y la defensa (header X-Requested-With + Origin
-            // permitido, SameSite) está en JwtAuthenticationFilter; por eso el CSRF por token de Spring no se usa.
             .csrf(csrf -> csrf.disable())
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-            // Cabeceras de seguridad: sin iframes ajenos (clickjacking), sin adivinar tipos MIME,
-            // sin filtrar la URL de origen y sin APIs del dispositivo que el sistema no usa.
             .headers(h -> h
                 .frameOptions(fo -> fo.deny())
                 .contentTypeOptions(Customizer.withDefaults())
@@ -63,16 +48,13 @@ public class SecurityConfig {
             )
             .sessionManagement(session ->
                 session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            // Sin token / token inválido → 401 (en vez del 403 por defecto)
-            .exceptionHandling(ex -> ex.authenticationEntryPoint(
-                (request, response, authException) -> response.sendError(401, "No autenticado")))
+            .exceptionHandling(ex -> ex
+                .authenticationEntryPoint((request, response, authException) -> response.sendError(401, "No autenticado"))
+                .accessDeniedHandler((request, response, deniedException) -> response.sendError(403, "No tenés permiso para esta operación")))
             .authorizeHttpRequests(auth -> auth
-                // Preflight CORS
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                // Página de error interna de Spring (si no, un 500 se vería como 401)
                 .requestMatchers("/error").permitAll()
 
-                // ── Público ──────────────────────────────────────────────
                 .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/register").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/logout").permitAll()
@@ -80,19 +62,14 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/auth/firebase/register").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/propiedades/publicas").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/propiedades/publicas/*/ocupacion").permitAll()
-                // Las fotos se muestran con <img src>, que no puede mandar el token: deben ser públicas
                 .requestMatchers(HttpMethod.GET, "/api/archivos/fotos/*/*").permitAll()
 
-                // ── Administración de usuarios Firebase: solo ADMIN ──────
                 .requestMatchers("/api/auth/firebase/usuario/**").hasRole("ADMIN")
 
-                // ── Cualquier usuario logueado ───────────────────────────
                 .requestMatchers("/api/auth/me").authenticated()
                 .requestMatchers("/api/favoritos/**").authenticated()
-                // Un cliente logueado puede enviar consultas; verlas/gestionarlas es solo del staff (abajo)
                 .requestMatchers(HttpMethod.POST, "/api/consultas").authenticated()
 
-                // ── Backoffice: solo AGENTE o ADMIN (todos los métodos) ──
                 .requestMatchers("/api/personas/**").hasAnyRole("AGENTE", "ADMIN")
                 .requestMatchers("/api/propiedades/**").hasAnyRole("AGENTE", "ADMIN")
                 .requestMatchers("/api/contratos/**").hasAnyRole("AGENTE", "ADMIN")
@@ -102,8 +79,9 @@ public class SecurityConfig {
                 .requestMatchers("/api/consultas/**").hasAnyRole("AGENTE", "ADMIN")
                 .requestMatchers("/api/leads/**").hasAnyRole("AGENTE", "ADMIN")
                 .requestMatchers("/api/render-pdf/**").hasAnyRole("AGENTE", "ADMIN")
+                .requestMatchers("/api/reportes/**").hasAnyRole("AGENTE", "ADMIN")
+                .requestMatchers("/api/auditoria/**").hasRole("ADMIN")
 
-                // Todo lo demás, con login
                 .anyRequest().authenticated()
             )
             .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
@@ -119,9 +97,9 @@ public class SecurityConfig {
                 .filter(s -> !s.isEmpty())
                 .toList();
         corsConfig.setAllowedOrigins(origins);
-        // PATCH es necesario para rescindir / cerrar-venta desde el navegador
         corsConfig.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         corsConfig.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "X-Requested-With"));
+        corsConfig.setExposedHeaders(List.of("Content-Disposition"));
         corsConfig.setAllowCredentials(true);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", corsConfig);

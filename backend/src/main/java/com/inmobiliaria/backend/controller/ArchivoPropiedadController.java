@@ -18,18 +18,12 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Fotos y documentos de las propiedades.
- *  - /api/propiedades/{id}/...  → solo AGENTE / ADMIN (ya cubierto por SecurityConfig).
- *  - /api/archivos/fotos/...    → público: es la URL con la que el sitio muestra las fotos.
- */
 @RestController
 public class ArchivoPropiedadController {
 
     @Autowired
     private ArchivoPropiedadService service;
 
-    // ── Fotos (panel) ──
     @GetMapping("/api/propiedades/{id}/fotos")
     public List<Map<String, Object>> fotos(@PathVariable Integer id) { return service.listarFotos(id); }
 
@@ -48,7 +42,6 @@ public class ArchivoPropiedadController {
         return service.eliminarFoto(id, idImagen);
     }
 
-    // ── Foto publicada (sin login) ──
     @GetMapping("/api/archivos/fotos/{id}/{nombre}")
     public ResponseEntity<Resource> verFoto(@PathVariable Integer id, @PathVariable String nombre) {
         Path ruta = service.rutaDeFoto(id, nombre);
@@ -64,7 +57,6 @@ public class ArchivoPropiedadController {
                 .body(new FileSystemResource(ruta));
     }
 
-    // ── Documentos PDF (panel) ──
     @GetMapping("/api/propiedades/{id}/documentos")
     public List<Map<String, Object>> documentos(@PathVariable Integer id) { return service.listarDocumentos(id); }
 

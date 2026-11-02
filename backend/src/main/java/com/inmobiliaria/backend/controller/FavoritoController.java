@@ -20,17 +20,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * Favoritos de propiedades. Rutas: /api/favoritos (requiere login, ver SecurityConfig).
- *
- * Seguridad: el cliente NUNCA se toma del body ni de la URL. Se deduce del usuario
- * logueado (su email/username ↔ Persona con ese email; si no existe se crea una
- * Persona "Comprador" vinculada). Los AGENTE/ADMIN pueden consultar el de cualquier
- * cliente por id de Persona.
- *
- * Compatibilidad: el frontend manda igual {idCliente} / /{idCliente}; para un CLIENTE
- * ese valor se ignora.
- */
 @RestController
 @RequestMapping("/api/favoritos")
 public class FavoritoController {
@@ -38,8 +27,6 @@ public class FavoritoController {
     @Autowired private FavoritoRepository favoritoRepo;
     @Autowired private PersonaRepository personaRepo;
     @Autowired private PropiedadRepository propiedadRepo;
-
-    // ── Helpers ───────────────────────────────────────────────────────────
 
     private UsuarioAutenticacion usuarioActual() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
@@ -53,20 +40,18 @@ public class FavoritoController {
         return u.getRol() == UsuarioAutenticacion.Rol.ADMIN || u.getRol() == UsuarioAutenticacion.Rol.AGENTE;
     }
 
-    /** Persona asociada al usuario (la crea si no existe). */
     private Persona personaDe(UsuarioAutenticacion u) {
         Optional<Persona> existente = personaRepo.findFirstByEmailIgnoreCaseOrderByIdPersonaAsc(u.getUsername());
         if (existente.isPresent()) return existente.get();
 
         Persona p = new Persona();
         p.setNombreCompleto(u.getNombreCompleto());
-        p.setDniCuit("USR-" + u.getIdUsuario());     // placeholder único (la columna es unique y obligatoria)
+        p.setDniCuit("USR-" + u.getIdUsuario());
         p.setEmail(u.getUsername());
         p.setRolPrincipal(Persona.RolPrincipal.Comprador);
         return personaRepo.save(p);
     }
 
-    /** Persona cuyos favoritos se consultan: la propia, o (staff) la indicada por id. */
     private Persona personaObjetivo(UsuarioAutenticacion u, Integer idPedido) {
         if (esStaff(u) && idPedido != null) {
             return personaRepo.findById(idPedido).orElse(null);
@@ -74,7 +59,6 @@ public class FavoritoController {
         return personaDe(u);
     }
 
-    /** Respuesta mínima: no se serializan entidades (evita filtrar datos de Persona/Propiedad). */
     private static Map<String, Object> dto(Favorito f) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("idFavorito", f.getIdFavorito());
@@ -98,9 +82,6 @@ public class FavoritoController {
         return Map.of("error", mensaje);
     }
 
-    // ── Endpoints ─────────────────────────────────────────────────────────
-
-    /** Favoritos del usuario logueado (sin depender de ningún id que mande el navegador). */
     @GetMapping("/mios")
     @Transactional
     public ResponseEntity<?> misFavoritos() {
@@ -139,15 +120,13 @@ public class FavoritoController {
             if (propiedad.isEmpty()) {
                 return ResponseEntity.badRequest().body(error("Propiedad no encontrada"));
             }
-            // Solo se pueden guardar propiedades publicadas (las del sitio público)
             Propiedad.EstadoPropiedad estado = propiedad.get().getEstadoPropiedad();
             if (estado != null && estado != Propiedad.EstadoPropiedad.Disponible) {
                 return ResponseEntity.badRequest().body(error("Esta propiedad ya no está disponible"));
             }
 
-            Persona cliente = personaDe(u);   // siempre el propio usuario
+            Persona cliente = personaDe(u);
             if (favoritoRepo.existsByClienteAndPropiedad(cliente.getIdPersona(), idPropiedad)) {
-                // Ya estaba guardada: no es un error, se devuelve el favorito existente
                 Optional<Favorito> existente = favoritoRepo.findByClienteId(cliente.getIdPersona()).stream()
                     .filter(f -> f.getPropiedad() != null && idPropiedad.equals(f.getPropiedad().getIdPropiedad())).findFirst();
                 Map<String, Object> ya = new LinkedHashMap<>();

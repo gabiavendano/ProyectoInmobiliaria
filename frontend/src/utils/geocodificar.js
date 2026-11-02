@@ -1,7 +1,3 @@
-// Convierte una dirección en coordenadas (latitud / longitud): primero con Google Maps (si el servidor tiene clave) y,
-// si no, con el buscador de OpenStreetMap (Nominatim).
-// Es gratuito y no necesita clave. Su política pide como máximo 1 consulta por segundo, por eso entre un intento
-// y otro se espera un poco, y solo se busca cuando hace falta (no en cada tecla).
 import { geocodificarGoogle } from "../services/api";
 
 const URL_BUSQUEDA = "https://nominatim.openstreetmap.org/search";
@@ -24,15 +20,9 @@ async function consultar(q) {
   return { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)), etiqueta: r.display_name || "", conNumero: !!r.address?.house_number };
 }
 
-/**
- * Busca la dirección yendo de lo más preciso a lo menos: calle + altura, solo la calle, solo el barrio.
- * Devuelve { lat, lng, etiqueta, precision } con precision "exacta" | "calle" | "barrio", o null si no la encuentra.
- * Si el servicio no responde (sin internet, etc.) lanza un error.
- */
 export async function geocodificarDireccion({ calle, numero, barrio, localidad, provincia }) {
   const c = limpio(calle), n = limpio(numero), b = limpio(barrio), l = limpio(localidad), p = limpio(provincia);
 
-  // 1) Google Maps (vía el servidor, si tiene la clave configurada): entiende mucho mejor las calles de Argentina
   if (c || b) {
     try {
       const dir = [[c, n].filter(Boolean).join(" "), c ? "" : b, l, p, "Argentina"].filter(Boolean).join(", ");
@@ -41,10 +31,9 @@ export async function geocodificarDireccion({ calle, numero, barrio, localidad, 
       if (data?.configurado && g && Number.isFinite(g.lat) && Number.isFinite(g.lng)) {
         return { lat: Number(g.lat.toFixed(6)), lng: Number(g.lng.toFixed(6)), etiqueta: g.etiqueta || "", precision: g.precision || "calle" };
       }
-    } catch { /* si Google no responde se usa el buscador libre de abajo */ }
+    } catch { }
   }
 
-  // 2) Respaldo: OpenStreetMap
   const zona = [l, p, "Argentina"].filter(Boolean).join(", ");
 
   const intentos = [];
@@ -56,7 +45,6 @@ export async function geocodificarDireccion({ calle, numero, barrio, localidad, 
     if (i > 0) await esperar(1100);
     const r = await consultar(intentos[i].q);
     if (r) {
-      // Si se pidió con altura pero el mapa no conoce ese número, el punto cae sobre la calle
       const precision = intentos[i].precision === "exacta" && !r.conNumero ? "calle" : intentos[i].precision;
       return { lat: r.lat, lng: r.lng, etiqueta: r.etiqueta, precision };
     }

@@ -18,12 +18,11 @@ public class ContratoService {
     @Autowired private PropiedadRepository propiedadRepo;
     @Autowired private LiquidacionRepository liquidacionRepo;
     @Autowired private AuditoriaService auditoria;
+    @Autowired @org.springframework.context.annotation.Lazy private ContratoService self;
 
-    /** Estados de la operación en los que todavía se está preparando: NO bloquean la propiedad. */
     private static final java.util.Set<String> PREPARATORIOS = java.util.Set.of(
         "Borrador", "En preparación", "Documentación pendiente", "Lista para contrato", "Contrato generado", "Pendiente de firma");
 
-    /** Valores permitidos para "Estado de la operación" (los mismos que ofrece el formulario). */
     private static final java.util.Set<String> ESTADOS_OPERACION_VALIDOS;
     static {
         java.util.Set<String> s = new java.util.LinkedHashSet<>(PREPARATORIOS);
@@ -34,7 +33,7 @@ public class ContratoService {
 
     private static void validarEstadoOperacion(ContratoOperacion c) {
         String e = c.getEstadoOperacion();
-        if (e == null || e.isBlank()) return;   // se completa solo
+        if (e == null || e.isBlank()) return;
         c.setEstadoOperacion(e.trim());
         if (!ESTADOS_OPERACION_VALIDOS.contains(c.getEstadoOperacion()))
             throw new IllegalArgumentException("Estado de la operación inválido: \"" + e + "\". Opciones: "
@@ -49,12 +48,11 @@ public class ContratoService {
         return c.getTipoContrato() == ContratoOperacion.TipoContrato.Locacion && c.getTempCheckIn() != null;
     }
 
-    /** Ningún texto puede superar el largo de su columna: se avisa cuál es, en vez de fallar al guardar. */
     private static void validarLargosDeTexto(ContratoOperacion c) {
         for (java.lang.reflect.Field f : ContratoOperacion.class.getDeclaredFields()) {
             if (f.getType() != String.class || java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
             jakarta.persistence.Column col = f.getAnnotation(jakarta.persistence.Column.class);
-            if (col == null || !col.columnDefinition().isEmpty()) continue;   // los TEXT no tienen tope
+            if (col == null || !col.columnDefinition().isEmpty()) continue;
             try {
                 f.setAccessible(true);
                 Object v = f.get(c);
@@ -69,7 +67,6 @@ public class ContratoService {
         if (v != null && v.signum() < 0) throw new IllegalArgumentException("El campo \"" + campo + "\" no puede ser negativo.");
     }
 
-    /** Reglas de datos que no dependen de otras tablas (fechas, montos, ajuste). */
     private void validarCondiciones(ContratoOperacion c) {
         validarLargosDeTexto(c);
         sincronizarAlquilerAnual(c);
@@ -104,10 +101,8 @@ public class ContratoService {
         if (c.getTipoContrato() == ContratoOperacion.TipoContrato.Locacion && c.getFechaFin() == null)
             throw new IllegalArgumentException("La fecha de fin es obligatoria en los alquileres.");
 
-        // Ajuste de las LOCACIONES anuales en pesos. Desde el DNU 70/2023 el índice y la frecuencia se pactan
-        // libremente: también se puede pactar un monto fijo (sin ajuste). Si se elige ICL o IPC, la frecuencia es obligatoria.
         boolean esLocacion = c.getTipoContrato() == ContratoOperacion.TipoContrato.Locacion;
-        boolean esUsd      = c.getMonedaOperacion() != null && c.getMonedaOperacion() != ContratoOperacion.Moneda.ARS;   // moneda extranjera (USD, EUR): sin ajuste por índices locales
+        boolean esUsd      = c.getMonedaOperacion() != null && c.getMonedaOperacion() != ContratoOperacion.Moneda.ARS;
         if (!esLocacion || esTemporario(c) || esUsd || c.getIndiceAjuste() == null
                 || c.getIndiceAjuste() == ContratoOperacion.IndiceAjuste.Ninguno) {
             c.setIndiceAjuste(ContratoOperacion.IndiceAjuste.Ninguno);
@@ -120,10 +115,6 @@ public class ContratoService {
         }
     }
 
-    /**
-     * Alquiler anual: el canon, la moneda y las fechas se guardan en dos lugares (campos "alq..." y campos generales).
-     * Acá se dejan siempre iguales, para que la lista, el cálculo de honorarios y las liquidaciones lean lo mismo.
-     */
     private void sincronizarAlquilerAnual(ContratoOperacion c) {
         if (esTemporario(c)) { sincronizarTemporario(c); return; }
         if (c.getTipoContrato() != ContratoOperacion.TipoContrato.Locacion) return;
@@ -139,11 +130,9 @@ public class ContratoService {
             throw new IllegalArgumentException("Los honorarios de administración deben estar entre 0 y 100 %.");
     }
 
-    /** Alquiler temporario: precio total, moneda y fechas siempre coinciden con los campos generales; controles de huéspedes, seña y depósito. */
     private void sincronizarTemporario(ContratoOperacion c) {
         if (c.getTempCheckOut() != null) c.setFechaFin(c.getTempCheckOut());
         if (c.getTempCheckIn() != null) c.setFechaInicio(c.getTempCheckIn());
-        // Precio total: el que se cargó; si falta, noches × precio por noche
         if (c.getTempPrecioTotal() == null && c.getTempPrecioNoche() != null && c.getTempCheckOut() != null
                 && c.getTempCheckOut().isAfter(c.getTempCheckIn())) {
             long noches = java.time.temporal.ChronoUnit.DAYS.between(c.getTempCheckIn(), c.getTempCheckOut());
@@ -153,7 +142,6 @@ public class ContratoService {
         if (c.getTempMoneda() != null) c.setMonedaOperacion(c.getTempMoneda());
         if (c.getTempHuespedes() == null || c.getTempHuespedes() < 1 || c.getTempHuespedes() > 100)
             throw new IllegalArgumentException("La cantidad de huéspedes debe estar entre 1 y 100.");
-        // Seña / reserva: se carga como porcentaje (0 a 100) del precio total y el monto se calcula solo.
         if (c.getTempSeniaPorcentaje() != null) {
             BigDecimal pct = c.getTempSeniaPorcentaje();
             if (pct.signum() < 0 || pct.compareTo(new BigDecimal("100")) > 0)
@@ -161,7 +149,6 @@ public class ContratoService {
             if (c.getTempPrecioTotal() != null)
                 c.setTempSenia(c.getTempPrecioTotal().multiply(pct).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP));
         } else if (c.getTempSenia() != null && c.getTempPrecioTotal() != null && c.getTempPrecioTotal().signum() > 0) {
-            // Operaciones cargadas antes con la seña en dinero: se deriva el porcentaje
             c.setTempSeniaPorcentaje(c.getTempSenia().multiply(new BigDecimal("100"))
                 .divide(c.getTempPrecioTotal(), 2, RoundingMode.HALF_UP));
         }
@@ -169,7 +156,6 @@ public class ContratoService {
         noNegativo(c.getTempDeposito(), "depósito");
         if (c.getTempSenia() != null && c.getTempPrecioTotal() != null && c.getTempSenia().compareTo(c.getTempPrecioTotal()) > 0)
             throw new IllegalArgumentException("La seña no puede ser mayor al precio total de la estadía.");
-        // Registro de cobros: fechas reales (no futuras) y en orden lógico
         java.time.LocalDate hoy = java.time.LocalDate.now();
         java.time.LocalDate fs = c.getTempSeniaCobradaFecha(), fl = c.getTempSaldoCobradoFecha();
         if (fs != null) {
@@ -183,10 +169,6 @@ public class ContratoService {
         }
     }
 
-    /**
-     * Una propiedad puede tener varias estadías temporarias en fechas distintas: no se bloquea la ficha,
-     * pero dos estadías confirmadas no pueden pisarse (el día del check-out puede ser el check-in de la siguiente).
-     */
     private void validarSinSuperposicion(ContratoOperacion c) {
         if (!esTemporario(c) || c.getTempCheckIn() == null || c.getTempCheckOut() == null || c.getPropiedad() == null) return;
         for (ContratoOperacion o : contratoRepo.findByPropiedadIdPropiedad(c.getPropiedad().getIdPropiedad())) {
@@ -198,7 +180,6 @@ public class ContratoService {
         }
     }
 
-    /** Un alquiler anual, una venta o una permuta no pueden arrancar si quedan estadías temporarias confirmadas por delante. */
     private void validarSinEstadiasPendientes(ContratoOperacion c, Propiedad prop) {
         if (esTemporario(c)) return;
         java.time.LocalDate hoy = java.time.LocalDate.now();
@@ -211,11 +192,10 @@ public class ContratoService {
         }
     }
 
-    /** Garantes / fiadores: sin repetidos, que no sean el locador ni el locatario, y sin inhibición. */
     private void validarGarantes(ContratoOperacion c) {
         if (c.getGarantesAdicionales() == null || c.getGarantesAdicionales().isEmpty()) return;
         if (c.getTipoContrato() != ContratoOperacion.TipoContrato.Locacion || esTemporario(c)) {
-            c.setGarantesAdicionales(new java.util.ArrayList<>());   // solo el alquiler anual lleva garantes
+            c.setGarantesAdicionales(new java.util.ArrayList<>());
             return;
         }
         java.util.List<Integer> ids = new java.util.ArrayList<>(new java.util.LinkedHashSet<>(c.getGarantesAdicionales()));
@@ -242,10 +222,6 @@ public class ContratoService {
 
     private static BigDecimal cero(BigDecimal v) { return v == null ? BigDecimal.ZERO : v; }
 
-    /**
-     * Honorarios de una parte: controla que el estado sea coherente con los montos y devuelve lo que cuenta
-     * para el total (una parte anulada no suma).
-     */
     private BigDecimal validarParteHonorarios(String parte, BigDecimal monto, BigDecimal cobrado, String estado, String forma,
                                               String comprobante, java.time.LocalDate fechaCobro) {
         if (estado != null && !ESTADOS_HON.contains(estado)) throw new IllegalArgumentException("Estado de honorarios inválido (" + parte + ").");
@@ -271,12 +247,11 @@ public class ContratoService {
                 if (c.compareTo(m) != 0)
                     throw new IllegalArgumentException("Honorarios " + parte + ": \"Abonado\" exige que lo cobrado sea igual al monto total.");
             }
-            default -> { /* Pendiente / Pactado: puede no haber cobrado nada o algo a cuenta */ }
+            default -> {  }
         }
         return m;
     }
 
-    /** Coherencia de todos los honorarios; el total lo calcula el servidor (suma de las partes no anuladas). */
     private void validarHonorarios(ContratoOperacion c) {
         porcentaje(c.getHonParteAPorcentaje(), "la parte vendedora / locadora");
         porcentaje(c.getHonParteBPorcentaje(), "la parte compradora / locataria");
@@ -288,7 +263,6 @@ public class ContratoService {
             if (t[0] != null && t[0].length() > 50) throw new IllegalArgumentException("El " + t[1] + " es demasiado largo (máximo 50 caracteres).");
         if (c.getHonEscala() != null && c.getHonEscala().length() > 200) c.setHonEscala(c.getHonEscala().substring(0, 200));
 
-        // "Abonado" sin indicar lo cobrado = se cobró todo (contratos cargados antes de existir este campo)
         if ("Abonado".equals(c.getHonParteAEstado()) && c.getHonParteACobrado() == null && c.getHonParteAMonto() != null) c.setHonParteACobrado(c.getHonParteAMonto());
         if ("Abonado".equals(c.getHonParteBEstado()) && c.getHonParteBCobrado() == null && c.getHonParteBMonto() != null) c.setHonParteBCobrado(c.getHonParteBMonto());
 
@@ -301,7 +275,6 @@ public class ContratoService {
         if (!Boolean.TRUE.equals(c.getEsCoCorretaje())) c.setHonColegaPorcentaje(null);
     }
 
-    /** Permuta: qué entrega cada parte, diferencia en efectivo coherente y, si entrega una propiedad cargada, que sea de la Parte B. */
     private void validarPermuta(ContratoOperacion c) {
         if (c.getTipoContrato() != ContratoOperacion.TipoContrato.Permuta) {
             c.setPerPropiedadBId(null);
@@ -314,7 +287,6 @@ public class ContratoService {
 
         java.math.BigDecimal dif = c.getPerDiferenciaMonto();
         if (dif == null || dif.signum() == 0) {
-            // Sin diferencia en efectivo: nadie abona nada
             c.setPerDiferenciaMonto(java.math.BigDecimal.ZERO);
             c.setPerQuienPagaDiferencia(null);
         } else {
@@ -323,7 +295,6 @@ public class ContratoService {
             if (!"Parte A".equals(c.getPerQuienPagaDiferencia()) && !"Parte B".equals(c.getPerQuienPagaDiferencia()))
                 throw new IllegalArgumentException("Permuta: indicá quién abona la diferencia (Parte A o Parte B).");
         }
-        // Para la permuta el "monto de la operación" es la diferencia en efectivo (puede ser cero)
         c.setMontoTotalOperacion(c.getPerDiferenciaMonto());
         if (c.getPerDiferenciaMoneda() != null) c.setMonedaOperacion(c.getPerDiferenciaMoneda());
 
@@ -342,7 +313,6 @@ public class ContratoService {
         }
     }
 
-    /** La propiedad de la Parte B tiene que estar libre para quedar comprometida en la permuta. */
     private Propiedad propiedadPermutaLibre(ContratoOperacion c) {
         if (c.getTipoContrato() != ContratoOperacion.TipoContrato.Permuta || c.getPerPropiedadBId() == null) return null;
         Propiedad b = propiedadRepo.findById(c.getPerPropiedadBId())
@@ -352,19 +322,16 @@ public class ContratoService {
         return b;
     }
 
-    /** Controles sobre las personas y la documentación (BCRA, inhibición, legajo). */
     private void validarPartes(ContratoOperacion c, Integer idPropiedad, boolean revisarLegajo) {
         Integer idInquilino = c.getCompradorInquilino().getIdPersona();
         Integer idVendedor = c.getVendedorPropietario().getIdPersona();
         if (idInquilino.equals(idVendedor))
             throw new IllegalStateException("El vendedor/propietario y el comprador/inquilino no pueden ser la misma persona.");
-        // Un huésped de alquiler temporario (turista que paga la estadía) no pasa por el control crediticio
         if (!esTemporario(c)) {
             auditoria.validarEstadoBcra(idInquilino);
             auditoria.validarNoInhibido(idInquilino);
         }
         auditoria.validarNoInhibido(idVendedor);
-        // Un alquiler temporario no exige el legajo de escritura / informe de dominio
         if (revisarLegajo && !esTemporario(c)) auditoria.validarLegajosPropiedad(idPropiedad);
         if (revisarLegajo && c.getTipoContrato() == ContratoOperacion.TipoContrato.Permuta && c.getPerPropiedadBId() != null)
             auditoria.validarLegajosPropiedad(c.getPerPropiedadBId());
@@ -382,8 +349,6 @@ public class ContratoService {
         return prop;
     }
 
-    /** Módulo 5: la propiedad cambia de estado cuando el contrato queda vigente. */
-    /** Activa la operación sobre la propiedad. El alquiler temporario NO la bloquea (puede tener otras fechas libres). */
     private void bloquearOperacion(Propiedad prop, ContratoOperacion c) {
         if (esTemporario(c)) return;
         validarSinEstadiasPendientes(c, prop);
@@ -405,7 +370,6 @@ public class ContratoService {
         propiedadRepo.save(prop);
     }
 
-    // @Transactional: si algo falla en el medio, deshace todo (como un rollback)
     @Transactional
     public ContratoOperacion crearContrato(ContratoOperacion contrato) {
 
@@ -421,12 +385,10 @@ public class ContratoService {
         Integer idPropiedad = contrato.getPropiedad().getIdPropiedad();
         Propiedad prop = propiedadLibre(idPropiedad);
 
-        // El vendedor/locador SIEMPRE es el propietario actual de la ficha (no se acepta otro desde afuera)
         if (prop.getPropietarioActual() == null)
             throw new IllegalStateException("La propiedad '" + prop.getTitulo() + "' no tiene propietario cargado.");
         contrato.setVendedorPropietario(prop.getPropietarioActual());
 
-        // Lo que decide el servidor, no el navegador
         contrato.setIdOperacion(null);
         contrato.setDocumentos(new java.util.ArrayList<>());
         if (contrato.getFechaAlta() == null) contrato.setFechaAlta(java.time.LocalDate.now());
@@ -440,12 +402,10 @@ public class ContratoService {
         validarCondiciones(contrato);
 
         ContratoOperacion guardado = contratoRepo.save(contrato);
-        // Un borrador NO toca la propiedad: recién se bloquea cuando la operación se activa
         if (!borrador) bloquearOperacion(prop, contrato);
         return guardado;
     }
 
-    /** Pasa un borrador a operación vigente: recién ahí la propiedad queda Alquilada / Reservada / Permutada. */
     @Transactional
     public ContratoOperacion activarContrato(Integer id) {
         ContratoOperacion c = contratoRepo.findById(id).orElseThrow(() -> new IllegalArgumentException("Contrato no encontrado."));
@@ -460,7 +420,6 @@ public class ContratoService {
         return contratoRepo.save(c);
     }
 
-    /** Corrige los datos de una operación en borrador o vigente. No cambia propiedad, propietario ni tipo. */
     @Transactional
     public ContratoOperacion actualizarContrato(Integer id, ContratoOperacion datos) {
         ContratoOperacion c = contratoRepo.findById(id).orElseThrow(() -> new IllegalArgumentException("Contrato no encontrado."));
@@ -476,7 +435,6 @@ public class ContratoService {
         boolean conCobros = c.getIdOperacion() != null && liquidacionRepo.findByContratoIdOperacion(c.getIdOperacion()).stream()
             .anyMatch(l -> !Boolean.TRUE.equals(l.getAnulada()));
         if (conCobros) {
-            // Con cobros registrados no se puede cambiar de inquilino ni mover el inicio: los recibos quedarían incoherentes
             if (!datos.getCompradorInquilino().getIdPersona().equals(compradorAnterior))
                 throw new IllegalStateException("Este contrato ya tiene cobros registrados: no se puede cambiar el inquilino. Rescindilo y creá uno nuevo.");
             java.time.LocalDate inicioNuevo = datos.getAlqFechaInicio() != null ? datos.getAlqFechaInicio() : datos.getFechaInicio();
@@ -490,10 +448,8 @@ public class ContratoService {
         org.springframework.beans.BeanUtils.copyProperties(datos, c,
             "idOperacion", "propiedad", "vendedorPropietario", "tipoContrato", "estadoContrato", "documentos", "usuarioResponsable");
 
-        // Con la permuta vigente, la propiedad de la Parte B ya quedó comprometida: no se cambia
         if (!eraBorrador) c.setPerPropiedadBId(permutaBAnterior);
         if (datos.getEstadoOperacion() == null || datos.getEstadoOperacion().isBlank()) c.setEstadoOperacion(estadoOpAnterior);
-        // Una operación vigente no vuelve a "borrador"
         if (!eraBorrador && esPreparatorio(c)) c.setEstadoOperacion(estadoOpAnterior);
 
         boolean cambioComprador = !c.getCompradorInquilino().getIdPersona().equals(compradorAnterior);
@@ -504,7 +460,6 @@ public class ContratoService {
         }
         validarCondiciones(c);
 
-        // Un borrador marcado como "Firmada" / "Vigente" se activa
         if (eraBorrador && !esPreparatorio(c)) {
             Propiedad prop = propiedadLibre(c.getPropiedad().getIdPropiedad());
             validarPartes(c, prop.getIdPropiedad(), true);
@@ -514,7 +469,6 @@ public class ContratoService {
         return contratoRepo.save(c);
     }
 
-    /** Cierra un alquiler que terminó normalmente (la propiedad vuelve a estar Disponible). */
     @Transactional
     public ContratoOperacion finalizarContrato(Integer id) {
         ContratoOperacion c = contratoRepo.findById(id).orElseThrow(() -> new IllegalArgumentException("Contrato no encontrado."));
@@ -535,7 +489,6 @@ public class ContratoService {
         return contratoRepo.save(c);
     }
 
-    /** Los alquileres temporarios cuyo check-out ya pasó se finalizan solos y la propiedad vuelve a Disponible. */
     @Transactional
     public int finalizarTemporariosVencidos() {
         java.time.LocalDate hoy = java.time.LocalDate.now();
@@ -563,7 +516,6 @@ public class ContratoService {
         if (contrato.getTipoContrato() != ContratoOperacion.TipoContrato.Locacion) {
             throw new IllegalStateException("Solo los contratos de Locación generan liquidaciones mensuales.");
         }
-        // El saldo de una estadía puede cobrarse después del check-out (cuando el contrato ya figura Finalizado)
         boolean cobroEstadiaTardio = esTemporario(contrato) && contrato.getEstadoContrato() == ContratoOperacion.EstadoContrato.Finalizado
             && liq.getConcepto() != null && ("Seña de estadía".equals(liq.getConcepto().trim()) || "Saldo de estadía".equals(liq.getConcepto().trim()));
         if (contrato.getEstadoContrato() != ContratoOperacion.EstadoContrato.Vigente && !cobroEstadiaTardio) {
@@ -578,20 +530,17 @@ public class ContratoService {
         if (liq.getMontoAlquilerBase() == null || liq.getMontoAlquilerBase().signum() <= 0) {
             throw new IllegalArgumentException("El monto base del alquiler debe ser mayor a cero.");
         }
-        // Concepto del cobro: "Alquiler" (el del mes, que puede pagarse en partes) u otro concepto suelto (indemnización, etc.)
         String concepto = liq.getConcepto() == null || liq.getConcepto().isBlank() ? "Alquiler" : liq.getConcepto().trim();
         if (concepto.length() > 80) throw new IllegalArgumentException("El concepto del cobro admite hasta 80 caracteres.");
         boolean esAlquiler = "Alquiler".equals(concepto);
         liq.setConcepto(concepto);
         if (!esAlquiler) {
-            // Un concepto que no es el alquiler del mes no tiene vencimiento ni mora
             if (liq.getFechaPagoReal() == null) throw new IllegalArgumentException("Indicá la fecha de pago.");
             liq.setFechaVencimiento(liq.getFechaPagoReal());
         }
 
         List<LiquidacionMensual> previas = liquidacionRepo.findByContratoIdOperacion(contrato.getIdOperacion()).stream()
             .filter(l -> !Boolean.TRUE.equals(l.getAnulada())).toList();
-        // El mismo cobro dos veces (doble clic): mismo concepto, mes, importe y fecha de pago
         boolean repetido = previas.stream().anyMatch(l ->
             concepto.equals(l.getConcepto() == null ? "Alquiler" : l.getConcepto())
             && liq.getMesAnoLiquidado().equals(l.getMesAnoLiquidado())
@@ -601,7 +550,6 @@ public class ContratoService {
             throw new IllegalStateException("Ya existe un cobro idéntico (" + concepto + ", " + liq.getMesAnoLiquidado() + ") para este contrato.");
         }
         if (esAlquiler) {
-            // El alquiler del mes puede cobrarse en varios pagos, pero nunca más de lo que corresponde
             BigDecimal esperado = liq.getMontoAlquilerMes() != null ? liq.getMontoAlquilerMes() : liq.getMontoAlquilerBase();
             BigDecimal yaCobrado = previas.stream()
                 .filter(l -> l.getConcepto() == null || "Alquiler".equals(l.getConcepto()))
@@ -644,13 +592,6 @@ public class ContratoService {
         return m == null ? "ARS" : m.name();
     }
 
-    /**
-     * Calcula mora, total cobrado, honorarios y neto a rendir.
-     * - Mora = días de atraso × tasa diaria del contrato × alquiler base. Es del PROPIETARIO (accesorio del canon);
-     *   solo se la queda la inmobiliaria si el contrato de administración lo autoriza expresamente (moraParaInmobiliaria).
-     * - Honorarios de administración = % sobre el alquiler base (nunca sobre la mora).
-     * - Co-corretaje: la comisión se divide a la mitad (criterio previo del sistema).
-     */
     public void calcularMontos(LiquidacionMensual liq, ContratoOperacion contrato) {
         BigDecimal tasaMora = contrato.getInterestMoraDiario() != null ? contrato.getInterestMoraDiario() : BigDecimal.ZERO;
         BigDecimal mora = BigDecimal.ZERO;
@@ -663,8 +604,8 @@ public class ContratoService {
         liq.setMontoMoraCalculado(mora);
         BigDecimal servicios = liq.getMontoServicios() != null ? liq.getMontoServicios() : BigDecimal.ZERO;
         liq.setMontoServicios(servicios);
-        BigDecimal total = liq.getMontoAlquilerBase().add(mora);          // lo que corresponde al propietario (alquiler + mora)
-        liq.setTotalAbonadoInquilino(total.add(servicios));              // lo que paga el inquilino (incluye servicios y expensas)
+        BigDecimal total = liq.getMontoAlquilerBase().add(mora);
+        liq.setTotalAbonadoInquilino(total.add(servicios));
 
         boolean esCoCorretaje = Boolean.TRUE.equals(contrato.getEsCoCorretaje());
         liq.setEsCoCorretajeMensual(esCoCorretaje);
@@ -676,7 +617,6 @@ public class ContratoService {
         liq.setMontoNetoARendir(total.subtract(comisionRetenida));
     }
 
-    // Módulo 5: cierre de venta — transfiere la propiedad al comprador
     @Transactional
     public void cerrarVenta(Integer idOperacion) {
         ContratoOperacion contrato = contratoRepo.findById(idOperacion)
@@ -706,7 +646,6 @@ public class ContratoService {
         });
     }
 
-    /** Cierre de una permuta: cada propiedad pasa a nombre de la otra parte y la operación queda finalizada. */
     @Transactional
     public void cerrarPermuta(Integer idOperacion) {
         ContratoOperacion c = contratoRepo.findById(idOperacion)
@@ -732,7 +671,6 @@ public class ContratoService {
         contratoRepo.save(c);
     }
 
-    // Módulo 6: rescindir sin borrar — solo cambia el estado
     @Transactional
     public ContratoOperacion rescindirContrato(Integer idOperacion) {
         ContratoOperacion contrato = contratoRepo.findById(idOperacion)
@@ -743,7 +681,6 @@ public class ContratoService {
                 + contrato.getEstadoContrato() + ").");
         }
         contrato.setEstadoContrato(ContratoOperacion.EstadoContrato.Rescindido);
-        // Un borrador nunca bloqueó la propiedad: no hay nada que liberar
         if (!eraBorrador && !esTemporario(contrato)) {
             Propiedad prop = contrato.getPropiedad();
             prop.setEstadoPropiedad(Propiedad.EstadoPropiedad.Disponible);
@@ -753,11 +690,6 @@ public class ContratoService {
         return contratoRepo.save(contrato);
     }
 
-    /**
-     * Fechas ocupadas por estadías temporarias de una propiedad (solo las que todavía no terminaron), ordenadas.
-     * Las noches ocupadas van de "desde" (check-in) a "hasta" (check-out) sin incluir el día de salida.
-     * Sin datos personales. "incluirBorradores" agrega las estadías todavía no confirmadas, marcadas como "Borrador".
-     */
     public List<java.util.Map<String, Object>> ocupacionTemporaria(Integer idPropiedad, boolean incluirBorradores, Integer excluirOperacion) {
         java.time.LocalDate hoy = java.time.LocalDate.now();
         List<java.util.Map<String, Object>> out = new java.util.ArrayList<>();
@@ -779,18 +711,15 @@ public class ContratoService {
         return out;
     }
 
-    /** Solo lectura: el cierre de temporarios vencidos lo hace la tarea diaria (ver más abajo), no una consulta GET. */
     @Transactional(readOnly = true)
     public List<ContratoOperacion> listarTodos() {
         return contratoRepo.findAll();
     }
 
-    /** Todos los días a las 00:10 y al arrancar el servidor: finaliza los temporarios cuyo check-out ya pasó. */
     @org.springframework.scheduling.annotation.Scheduled(cron = "0 10 0 * * *")
     @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
-    @Transactional
     public void tareaDiaria() {
-        try { finalizarTemporariosVencidos(); }
+        try { self.finalizarTemporariosVencidos(); }
         catch (RuntimeException e) { org.slf4j.LoggerFactory.getLogger(ContratoService.class).warn("No se pudo cerrar temporarios vencidos: {}", e.getMessage()); }
     }
     public Optional<ContratoOperacion> buscarPorId(Integer id) { return contratoRepo.findById(id); }

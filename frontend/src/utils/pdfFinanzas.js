@@ -12,11 +12,9 @@ const cargarLogo = () => new Promise((resolve) => {
 
 const fecha = (iso) => (iso ? new Date(iso + "T00:00:00").toLocaleDateString("es-AR") : "");
 
-// Seña / saldo de una estadía temporaria: el recibo indica las fechas de la estadía
 const esCobroEstadia = (l) => !!l.contrato?.tempCheckIn && (l.concepto === "Seña de estadía" || l.concepto === "Saldo de estadía");
 const conceptoRecibo = (l) => (esCobroEstadia(l) ? `${l.concepto} (${fecha(l.contrato.tempCheckIn)} al ${fecha(l.contrato.tempCheckOut)})` : etiquetaCobro(l));
 
-/** Recibo oficial (original + duplicado) a partir de un cobro guardado. */
 export async function pdfRecibo(liq) {
   const doc = new jsPDF();
   const logo = await cargarLogo();
@@ -85,7 +83,6 @@ export async function pdfRecibo(liq) {
 const ROJO = [211, 47, 47];
 const NEGRO = [20, 20, 20];
 
-/** Texto legible para cada línea guardada de la rendición. */
 const concepto = (d) => {
   const t = String(d || "");
   if (/^Alquiler/i.test(t)) return "Alquiler";
@@ -98,17 +95,12 @@ const concepto = (d) => {
 };
 const signo = (v, mon) => `${Number(v) < 0 ? "- " : ""}${fmtMonto(Math.abs(Number(v)), mon)}`;
 
-/**
- * Rendición de cuentas al propietario (A4 vertical): encabezado con logo, una tarjeta por unidad
- * (alquiler, servicios, administración, total), resumen general, gastos, transferencias y resto.
- */
 export async function pdfRendicion(r) {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const mon = r.moneda || "ARS";
   const logo = await cargarLogo();
   const W = 210, M = 15;
 
-  // ── Encabezado
   if (logo) doc.addImage(logo, "JPEG", M, 9, 24, 24);
   const xt = logo ? M + 30 : M;
   doc.setFont("helvetica", "bold"); doc.setFontSize(17); doc.setTextColor(...NEGRO);
@@ -128,7 +120,6 @@ export async function pdfRendicion(r) {
   doc.setFont("helvetica", "normal"); doc.text("Período:", M + 4, 52.5); doc.setFont("helvetica", "bold"); doc.text(nombreMes(r.mesAno), M + 26, 52.5);
   doc.setFont("helvetica", "normal"); doc.text("Moneda:", 125, 47); doc.setFont("helvetica", "bold"); doc.text(textoMonedaPdf(mon), 140, 47);
 
-  // ── Tarjetas por unidad
   const grupos = new Map();
   (r.lineas || []).forEach((l) => {
     const [unidad, ...resto] = String(l.descripcion).split(" — ");
@@ -167,7 +158,6 @@ export async function pdfRendicion(r) {
     y = Math.max(...fin) + 5;
   }
 
-  // ── Resumen
   const gastos = r.gastosGenerales || [];
   const adel = r.transferenciasParciales || [];
   const bruto = unidades.reduce((t, u) => t + u.total, 0);
@@ -193,7 +183,6 @@ export async function pdfRendicion(r) {
   });
   y = doc.lastAutoTable.finalY + 5;
 
-  // ── Transferencias y resto
   if (adel.length) {
     if (y + (adel.length + 3) * 6.4 > pie) { doc.addPage(); y = 20; }
     autoTable(doc, {
@@ -217,7 +206,6 @@ export async function pdfRendicion(r) {
     doc.text(fmtMonto(r.totalNeto, mon), W - M - 5, y + 8, { align: "right" });
   }
 
-  // ── Marca de agua + pie de página en todas las hojas
   const n = doc.getNumberOfPages();
   for (let p = 1; p <= n; p++) {
     doc.setPage(p);

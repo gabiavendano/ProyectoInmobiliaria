@@ -81,8 +81,6 @@ class CobranzaYMovimientosTest {
         return l;
     }
 
-    // ── Cobros ──────────────────────────────────────────────────────
-
     @Test
     void cobrar_genera_recibo_correlativo_e_ingreso() {
         LiquidacionMensual existente = cobrada(1, "2026-08");
@@ -158,8 +156,6 @@ class CobranzaYMovimientosTest {
         when(liquidacionRepo.findById(2)).thenReturn(Optional.of(l));
         assertThrows(IllegalStateException.class, () -> cobranza.anularCobro(2, "x"));
     }
-
-    // ── Servicios / prorrateo ───────────────────────────────────────
 
     private CargoServicio cargo(int id, String monto, String estado) {
         CargoServicio c = new CargoServicio();
@@ -251,8 +247,6 @@ class CobranzaYMovimientosTest {
         assertThrows(IllegalStateException.class, () -> cargoService.crearLote(ok));
     }
 
-    // ── Rendiciones ─────────────────────────────────────────────────
-
     @Test
     void rendicion_suma_solo_cobros_del_propietario_sin_rendir_y_no_anulados() {
         LiquidacionMensual ok = cobrada(1, "2026-09");
@@ -273,8 +267,8 @@ class CobranzaYMovimientosTest {
         when(liquidacionRepo.findAll()).thenReturn(List.of(l));
 
         Map<String, Object> con = cobranza.previewRendicion(1, "2026-09", "ARS", true);
-        assertEquals(new BigDecimal("101500.00"), con.get("subtotal"));   // 90.000 neto + 11.500 de servicios
-        assertEquals(4, ((List<?>) con.get("lineas")).size());             // alquiler + 2 servicios + honorarios (sin mora)
+        assertEquals(new BigDecimal("101500.00"), con.get("subtotal"));
+        assertEquals(4, ((List<?>) con.get("lineas")).size());
 
         Map<String, Object> sin = cobranza.previewRendicion(1, "2026-09", "ARS", false);
         assertEquals(new BigDecimal("90000.00"), sin.get("subtotal"));
@@ -331,8 +325,6 @@ class CobranzaYMovimientosTest {
         when(rendicionRepo.findById(4)).thenReturn(Optional.of(t));
         assertThrows(IllegalStateException.class, () -> cobranza.anularRendicion(4, "x"));
     }
-
-    // ── Movimientos ─────────────────────────────────────────────────
 
     private MovimientoFinanciero mov(String tipo, String monto) {
         MovimientoFinanciero m = new MovimientoFinanciero();

@@ -5,10 +5,6 @@ import lombok.Data;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/**
- * Factura de servicios asociada a una propiedad (luz, agua, gas, expensas, impuestos).
- * Cargada por un agente del equipo como comprobante.
- */
 @Data
 @Entity
 @Table(name = "Facturas_Servicios")

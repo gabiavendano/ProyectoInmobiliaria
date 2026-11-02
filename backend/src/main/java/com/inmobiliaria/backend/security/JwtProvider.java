@@ -19,7 +19,6 @@ public class JwtProvider {
     @Value("${jwt.expiration}")
     private long expirationMs;
 
-    // Falla al arrancar (en vez de en el primer login) si el secreto falta o es débil.
     @PostConstruct
     void validarSecreto() {
         if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < 32) {

@@ -21,15 +21,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
-/**
- * Tests de las reglas de negocio que NO cubre ContratoServiceTest:
- * mora, co-corretaje, estados de contrato/propiedad, rendiciones y finanzas.
- */
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
 class ReglasDeNegocioTest {
 
-    // ── ContratoService ───────────────────────────────────────────────────
     @Mock private ContratoRepository contratoRepo;
     @Mock private PropiedadRepository propiedadRepo;
     @Mock private LiquidacionRepository liquidacionRepo;
@@ -98,18 +93,14 @@ class ReglasDeNegocioTest {
         return c;
     }
 
-    // ── Liquidaciones: mora ───────────────────────────────────────────────
-
     @Test
     void liquidacion_con_atraso_calcula_mora_y_comision() {
         LiquidacionMensual liq = contratoService.registrarLiquidacion(
             liquidacion(LocalDate.of(2026, 9, 10), LocalDate.of(2026, 9, 15)));
 
         assertEquals(5, liq.getDiasAtraso());
-        // 5 días × 0,10 % × 100.000 = 500,00
         assertEquals(new BigDecimal("500.00"), liq.getMontoMoraCalculado());
         assertEquals(new BigDecimal("100500.00"), liq.getTotalAbonadoInquilino());
-        // comisión 5 % sobre la base (no sobre la mora)
         assertEquals(new BigDecimal("5000.00"), liq.getMontoComisionInmobiliaria());
         assertEquals(new BigDecimal("95500.00"), liq.getMontoNetoARendir());
     }
@@ -145,7 +136,6 @@ class ReglasDeNegocioTest {
         LiquidacionMensual liq = liquidacion(LocalDate.of(2026, 9, 10), LocalDate.of(2026, 9, 15));
         liq.setPorcentajeHonorariosAdministracion(new BigDecimal("10.00"));
         LiquidacionMensual r = contratoService.registrarLiquidacion(liq);
-        // honorarios 10 % del alquiler base (10.000), mora 500 íntegra al propietario
         assertEquals(new BigDecimal("10000.00"), r.getMontoComisionInmobiliaria());
         assertEquals(new BigDecimal("90500.00"), r.getMontoNetoARendir());
     }
@@ -198,7 +188,6 @@ class ReglasDeNegocioTest {
         LiquidacionMensual g2 = contratoService.registrarLiquidacion(resto);
         assertEquals(0, g2.getSaldoAlquilerPendiente().signum());
 
-        // ya está completo: un tercer cobro del mismo mes se rechaza
         when(liquidacionRepo.findByContratoIdOperacion(10)).thenReturn(List.of(g1, g2));
         LiquidacionMensual extra = liquidacion(LocalDate.of(2026, 9, 10), LocalDate.of(2026, 9, 25));
         extra.setMontoAlquilerBase(new BigDecimal("1000.00"));
@@ -258,8 +247,6 @@ class ReglasDeNegocioTest {
         assertThrows(IllegalArgumentException.class, () -> contratoService.registrarLiquidacion(liq));
     }
 
-    // ── Estado de la propiedad / contrato ─────────────────────────────────
-
     @Test
     void no_se_puede_contratar_una_propiedad_no_disponible() {
         propiedad.setEstadoPropiedad(Propiedad.EstadoPropiedad.Alquilada);
@@ -281,7 +268,7 @@ class ReglasDeNegocioTest {
         c.setTipoContrato(ContratoOperacion.TipoContrato.Compraventa);
         c.setMonedaOperacion(ContratoOperacion.Moneda.USD);
         c.setIdOperacion(10);
-        c.setEstadoOperacion("Vigente");   // un contrato sin estado de operación nace como borrador y no toca la propiedad
+        c.setEstadoOperacion("Vigente");
         contratoService.crearContrato(c);
         assertEquals(Propiedad.EstadoPropiedad.Reservada, propiedad.getEstadoPropiedad());
 
@@ -291,7 +278,6 @@ class ReglasDeNegocioTest {
         assertEquals(2, propiedad.getPropietarioActual().getIdPersona());
         assertEquals(ContratoOperacion.EstadoContrato.Finalizado, c.getEstadoContrato());
 
-        // una venta ya cerrada no se puede cerrar ni rescindir de nuevo
         assertThrows(IllegalStateException.class, () -> contratoService.cerrarVenta(10));
         assertThrows(IllegalStateException.class, () -> contratoService.rescindirContrato(10));
     }
@@ -304,8 +290,6 @@ class ReglasDeNegocioTest {
         assertEquals(ContratoOperacion.EstadoContrato.Rescindido, contrato.getEstadoContrato());
         assertThrows(IllegalStateException.class, () -> contratoService.rescindirContrato(10));
     }
-
-    // ── Rendiciones ───────────────────────────────────────────────────────
 
     @Mock private RendicionPropietarioRepository rendicionRepo;
     @Mock private PersonaRepository personaRepo;
@@ -326,7 +310,7 @@ class ReglasDeNegocioTest {
 
     @Test
     void agregar_rendicion_mensual_acumula_sin_NullPointer() {
-        RendicionPropietario r = new RendicionPropietario();   // totalNeto arranca en cero
+        RendicionPropietario r = new RendicionPropietario();
         when(rendicionRepo.findById(5)).thenReturn(Optional.of(r));
 
         rendicionService.agregarRendicionMensual(5, 1, "Depto", "Inquilino",
@@ -336,8 +320,6 @@ class ReglasDeNegocioTest {
         assertEquals(new BigDecimal("85000"), r.getTotalNeto());
         assertEquals(1, r.getHistorial().size());
     }
-
-    // ── Finanzas ──────────────────────────────────────────────────────────
 
     @Mock private MovimientoFinancieroRepository movimientoRepo;
     @InjectMocks private MovimientoFinancieroService movimientoService;
@@ -382,7 +364,6 @@ class ReglasDeNegocioTest {
         assertEquals(new BigDecimal("100"), movimientoService.sumarMovimientosPorPropiedad(1, "Ingreso"));
     }
 
-    // ── Estado de la operación y edición con cobros ───────────────────────
     @Test
     void estadoOperacionInventadoSeRechaza() {
         contrato.setIdOperacion(null);

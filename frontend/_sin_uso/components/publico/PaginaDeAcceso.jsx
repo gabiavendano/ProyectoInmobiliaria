@@ -1,18 +1,13 @@
-// src/components/publico/PaginaDeAcceso.jsx
-// Pantalla de acceso público con dos portales separados: Agentes y Clientes
 import React, { useState, useEffect } from 'react';
 import { login, setToken } from '../../services/api';
 import ClientePortal from './ClientePortal';
 
 const WHATSAPP_NUM = "5493541557179";
 
-// ── Pantalla de Acceso Público ───────────────────────────────────────────────
-// Muestra dos botones separados: "Iniciar Sesión como Agente" y "Acceso Cliente"
 export default function PaginaDeAcceso({ onGoToAdmin }) {
     const [showLoginModal, setShowLoginModal] = useState(false);
-    const [loginTipo, setLoginTipo] = useState("agente"); // 'agente' o 'cliente'
+    const [loginTipo, setLoginTipo] = useState("agente");
     
-    // Estado para login modal
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState("");
@@ -29,12 +24,10 @@ export default function PaginaDeAcceso({ onGoToAdmin }) {
                 setToken(data.token);
                 localStorage.setItem('inmobiliaria_token', data.token);
                 
-                // Si es cliente, mostrar vista cliente
                 if (data.usuario.rol === "CLIENTE") {
-                    onGoToAdmin(false); // false = modo cliente, no admin
-                    window.location.reload(); // Recargar para entrar en modo cliente
+                    onGoToAdmin(false);
+                    window.location.reload();
                 } else {
-                    // Agente/Admin → cierra modal y va al panel
                     setShowLoginModal(false);
                     onGoToAdmin(true);
                 }
@@ -72,7 +65,6 @@ export default function PaginaDeAcceso({ onGoToAdmin }) {
             padding: '40px 20px',
             color: 'white'
         }}>
-            {/* Logo y header */}
             <div style={{ textAlign: 'center', marginBottom: '50px' }}>
                 <img src="/Logo Inmobiliaria.jpg" alt="Logo" style={{ height: '100px', marginBottom: '15px' }} />
                 <h1 style={{ fontSize: '2.2rem', fontWeight: 800, margin: 0, color: 'white', textShadow: '0 2px 10px rgba(0,0,0,0.3)' }}>
@@ -83,7 +75,6 @@ export default function PaginaDeAcceso({ onGoToAdmin }) {
                 </p>
             </div>
 
-            {/* Panel de acceso con dos columnas */}
             <div style={{
                 display: 'grid',
                 gridTemplateColumns: '1fr 1fr',
@@ -91,7 +82,6 @@ export default function PaginaDeAcceso({ onGoToAdmin }) {
                 maxWidth: '800px',
                 width: '100%'
             }}>
-                {/* ── Portal de Agentes ── */}
                 <div style={{
                     background: 'rgba(255,255,255,0.08)',
                     backdropFilter: 'blur(10px)',
@@ -132,7 +122,6 @@ export default function PaginaDeAcceso({ onGoToAdmin }) {
                     </span>
                 </div>
 
-                {/* ── Portal de Clientes ── */}
                 <div style={{
                     background: 'rgba(255,255,255,0.08)',
                     backdropFilter: 'blur(10px)',
@@ -174,7 +163,6 @@ export default function PaginaDeAcceso({ onGoToAdmin }) {
                 </div>
             </div>
 
-            {/* Footer */}
             <div style={{ marginTop: '40px', textAlign: 'center', color: '#5a6a7e', fontSize: '0.85rem' }}>
                 <p>Villa Carlos Paz, Córdoba, Argentina</p>
                 <p style={{ marginTop: '5px' }}>
@@ -184,7 +172,6 @@ export default function PaginaDeAcceso({ onGoToAdmin }) {
                 </p>
             </div>
 
-            {/* ── Modal de Login ── */}
             {showLoginModal && (
                 <div style={{
                     position: 'fixed',
@@ -203,7 +190,6 @@ export default function PaginaDeAcceso({ onGoToAdmin }) {
                         maxWidth: '420px',
                         boxShadow: '0 20px 60px rgba(0,0,0,0.3)'
                     }}>
-                        {/* Header del modal */}
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '25px' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                                 <i className={`fa-solid ${loginTipo === "agente" ? "fa-building" : "fa-user"}`}
@@ -219,7 +205,6 @@ export default function PaginaDeAcceso({ onGoToAdmin }) {
                             </button>
                         </div>
 
-                        {/* Indicador de tipo */}
                         <div style={{
                             padding: '10px 15px',
                             background: loginTipo === "agente" 
@@ -236,7 +221,6 @@ export default function PaginaDeAcceso({ onGoToAdmin }) {
                             </p>
                         </div>
 
-                        {/* Formulario */}
                         <form onSubmit={handleLoginSubmit}>
                             <div style={{ marginBottom: '18px' }}>
                                 <label style={{ display: 'block', marginBottom: '6px', fontSize: '0.85rem', fontWeight: 600, color: '#333' }}>
@@ -314,11 +298,9 @@ export default function PaginaDeAcceso({ onGoToAdmin }) {
                             </button>
                         </form>
 
-                        {/* Footer del modal */}
                         <p style={{ textAlign: 'center', marginTop: '20px', fontSize: '0.85rem', color: '#999' }}>
                             ¿No tenés cuenta? 
                             <button onClick={() => {
-                                // Navegar al registro — en este caso simplemente cambiamos de tipo
                                 setLoginTipo(loginTipo === "agente" ? "cliente" : "agente");
                                 setEmail("");
                                 setPassword("");

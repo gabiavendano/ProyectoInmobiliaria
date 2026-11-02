@@ -8,8 +8,6 @@ import com.inmobiliaria.backend.repository.PropiedadRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-// Este service solo tiene validaciones.
-// Si algo falla, lanza una excepción que el Controller convierte en error HTTP 400.
 @Service
 public class AuditoriaService {
 
@@ -17,7 +15,6 @@ public class AuditoriaService {
     @Autowired private PropiedadRepository propiedadRepo;
     @Autowired private DocumentoAdjuntoRepository documentoRepo;
 
-    // Regla 1: estado BCRA debe ser 1 (Situación Normal)
     public void validarEstadoBcra(Integer idPersona) {
         Persona p = personaRepo.findById(idPersona)
             .orElseThrow(() -> new IllegalArgumentException("Persona no encontrada: " + idPersona));
@@ -29,7 +26,6 @@ public class AuditoriaService {
         }
     }
 
-    // Regla 2: la persona no puede estar inhibida judicialmente
     public void validarNoInhibido(Integer idPersona) {
         Persona p = personaRepo.findById(idPersona)
             .orElseThrow(() -> new IllegalArgumentException("Persona no encontrada: " + idPersona));
@@ -40,14 +36,11 @@ public class AuditoriaService {
         }
     }
 
-    // Regla 3: la propiedad debe tener los documentos cargados
     public void validarLegajosPropiedad(Integer idPropiedad) {
         Propiedad prop = propiedadRepo.findById(idPropiedad)
             .orElseThrow(() -> new IllegalArgumentException("Propiedad no encontrada: " + idPropiedad));
-        // Una unidad de un complejo usa la escritura / informe de dominio del complejo si no tiene los suyos
         Integer idDocs = prop.getIdComplejo() != null ? prop.getIdComplejo() : idPropiedad;
         Propiedad docsDe = prop.getIdComplejo() != null ? propiedadRepo.findById(prop.getIdComplejo()).orElse(prop) : prop;
-        // Vale el PDF subido desde la ficha (tipo "Escritura" / "Informe de dominio") o, si no, el link cargado antes
         boolean escritura = documentoRepo.existsByPropiedadIdPropiedadAndTipoArchivo(idPropiedad, "Escritura")
             || documentoRepo.existsByPropiedadIdPropiedadAndTipoArchivo(idDocs, "Escritura")
             || (prop.getLinkEscrituraPdf() != null && !prop.getLinkEscrituraPdf().isBlank())

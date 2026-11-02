@@ -21,7 +21,6 @@ const ESTADOS = ["Todos", "Disponible", "Reservada", "Alquilada", "Vendida", "Pe
 const OPERACIONES = [["Todas", "Todas las operaciones"], ...OPS];
 const ORDENES = [["reciente", "Más recientes primero"], ["antiguo", "Más antiguas primero"], ["precio-desc", "Precio: mayor a menor"], ["precio-asc", "Precio: menor a mayor"], ["titulo", "Título A-Z"]];
 
-// Saca tildes y mayúsculas para que "cordoba" encuentre "Córdoba"
 const norm = (s) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 function PropiedadList() {
@@ -43,7 +42,6 @@ function PropiedadList() {
 
   useEffect(() => { cargar(); }, []);
 
-  // Al tocar "editar" el formulario queda arriba: subimos hasta él para que se note
   useEffect(() => {
     if (editando && formRef.current) formRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [editando]);
@@ -68,7 +66,6 @@ function PropiedadList() {
       .catch(err => avisar(`No se pudo reactivar: ${err.response?.data?.error || err.message}`));
   };
 
-  // Abre otra ficha (una unidad o su complejo) pidiéndola al servidor para que los datos estén al día
   const editarPorId = async (id) => {
     const enLista = propiedades.find(x => x.idPropiedad === id);
     try { const r = await getPropiedadById(id); setEditando(r.data); }
@@ -93,7 +90,6 @@ function PropiedadList() {
       titulo: (a, b) => String(a.titulo || "").localeCompare(String(b.titulo || ""), "es"),
     }[orden];
     const ordenada = [...lista].sort(cmp);
-    // Las unidades se muestran justo debajo de su complejo (si el complejo no está entre los resultados, quedan sueltas)
     const ids = new Set(ordenada.map(x => x.idPropiedad));
     const hijos = {};
     ordenada.forEach(x => { if (x.idComplejo != null && ids.has(x.idComplejo)) (hijos[x.idComplejo] ||= []).push(x); });

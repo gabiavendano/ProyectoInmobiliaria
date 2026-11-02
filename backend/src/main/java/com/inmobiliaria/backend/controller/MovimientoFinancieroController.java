@@ -20,6 +20,9 @@ public class MovimientoFinancieroController {
     @Autowired
     private MovimientoFinancieroService service;
 
+    @Autowired
+    private com.inmobiliaria.backend.auditoria.Auditoria auditoria;
+
     @GetMapping
     public List<MovimientoFinanciero> listarTodos() {
         return service.listarTodos();
@@ -57,7 +60,8 @@ public class MovimientoFinancieroController {
         try {
             mov.setIdMovimiento(null);
             mov.setOrigen("Manual");
-            return ResponseEntity.ok(service.guardar(mov));
+            return ResponseEntity.ok(auditoria.registrar("CREAR", "Movimiento", service.guardar(mov),
+                MovimientoFinanciero::getIdMovimiento, m -> m.getTipo() + " " + m.getMoneda() + " " + m.getMonto()));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", com.inmobiliaria.backend.config.Errores.msg(e)));
         }
@@ -65,13 +69,15 @@ public class MovimientoFinancieroController {
 
     @PutMapping("/{id}")
     public ResponseEntity<?> editar(@PathVariable Integer id, @RequestBody MovimientoFinanciero mov) {
-        try { return ResponseEntity.ok(service.editar(id, mov)); }
+        try { return ResponseEntity.ok(auditoria.registrar("MODIFICAR", "Movimiento", service.editar(id, mov),
+                MovimientoFinanciero::getIdMovimiento, m -> m.getTipo() + " " + m.getMoneda() + " " + m.getMonto())); }
         catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("error", com.inmobiliaria.backend.config.Errores.msg(e))); }
     }
 
     @PatchMapping("/{id}/anular")
     public ResponseEntity<?> anular(@PathVariable Integer id, @RequestBody(required = false) Map<String, String> body) {
-        try { return ResponseEntity.ok(service.anular(id, body == null ? null : body.get("motivo"))); }
+        try { return ResponseEntity.ok(auditoria.registrar("ANULAR", "Movimiento", service.anular(id, body == null ? null : body.get("motivo")),
+                MovimientoFinanciero::getIdMovimiento, m -> "Movimiento anulado")); }
         catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("error", com.inmobiliaria.backend.config.Errores.msg(e))); }
     }
 
@@ -99,12 +105,12 @@ public class MovimientoFinancieroController {
                 idPropiedad, idPersona, tipo, monto, moneda,
                 medioPago, estado, conceptoIngreso, conceptoEgreso,
                 requiereAutorizacion, bancoDestino, cbuAlias, observaciones);
-            // El servicio usa la fecha de hoy; si el formulario eligió otra, se respeta
             Object fecha = data.get("fecha");
             if (fecha != null && !fecha.toString().isBlank()) {
                 mov.setFecha(java.time.LocalDate.parse(fecha.toString()));
                 mov = service.guardar(mov);
             }
+            auditoria.registrar("CREAR", "Movimiento", mov.getIdMovimiento(), mov.getTipo() + " " + mov.getMoneda() + " " + mov.getMonto());
             return ResponseEntity.ok(mov);
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", com.inmobiliaria.backend.config.Errores.msg(e)));

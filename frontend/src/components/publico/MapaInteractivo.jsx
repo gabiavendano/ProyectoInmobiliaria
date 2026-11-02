@@ -1,4 +1,3 @@
-// src/components/publico/MapaInteractivo.jsx
 import { API_BASE } from "../../config";
 import { normalizarMoneda, simboloMoneda } from "../../utils/monedas";
 import { apiFetch, haySesion, marcarSesion, limpiarSesion, cerrarSesion } from "../../services/api";
@@ -19,16 +18,13 @@ const VCP_CENTER = [-31.4201, -64.4993];
 const LS_FAV_KEY = 'delcastillo_favorites_v2';
 const LS_THEME_KEY = 'delcastillo_dark_mode';
 
-// ── Utilidades ───────────────────────────────────────────────────────────
 const leerJSON = (clave, porDefecto) => {
     try { const v = JSON.parse(localStorage.getItem(clave)); return v ?? porDefecto; } catch { return porDefecto; }
 };
-const guardarJSON = (clave, valor) => { try { localStorage.setItem(clave, JSON.stringify(valor)); } catch { /* sin almacenamiento */ } };
+const guardarJSON = (clave, valor) => { try { localStorage.setItem(clave, JSON.stringify(valor)); } catch { } };
 const formatoMonto = new Intl.NumberFormat('es-AR');
 const textoPrecio = (precio, moneda, priceStr) =>
     priceStr || `${simboloMoneda(moneda)} ${formatoMonto.format(precio || 0)}`;
-// Resumen de la descripción para la ficha del mapa (sin IA): las primeras oraciones que entran en el largo
-// máximo; si la primera ya es más larga, se corta en una palabra y se agrega "…"
 const resumenDescripcion = (t, max = 220) => {
     const x = String(t || '').replace(/\s+/g, ' ').trim();
     if (x.length <= max) return x;
@@ -42,7 +38,6 @@ const resumenDescripcion = (t, max = 220) => {
     return x.slice(0, max).replace(/\s+\S*$/, '') + '…';
 };
 
-// Convierte lo que manda el servidor al formato que usa la pantalla
 const formatearPropiedad = (p) => {
     const moneda = normalizarMoneda(p.moneda);
     return {
@@ -84,7 +79,6 @@ const formatearPropiedad = (p) => {
     };
 };
 
-// Link directo a una propiedad: #/propiedad/12 (sirve para compartir y para el botón "atrás")
 const RUTA_PROP = /^#\/propiedad\/(\d+)/;
 const leerHash = () => (typeof window === 'undefined' ? '' : window.location.hash);
 const suscribirHash = (cb) => {
@@ -103,7 +97,6 @@ const linkPropiedad = (id) => `${window.location.origin}${window.location.pathna
 const ORDEN_MONEDA = { USD: 0, EUR: 1, ARS: 2 };
 const FILTROS_VACIOS = { op: 'all', type: 'all', zone: 'all', minP: '', maxP: '', monedaP: 'USD', beds: '0', baths: '0', amenities: [] };
 
-// Función Helper para WhatsApp
 const fechaCorta = (iso) => { const [y, m, d] = String(iso).split('-'); return `${d}/${m}/${y}`; };
 const generateWA = (prop, fechas) => {
     const reserva = fechas?.desde && fechas?.hasta ? ` Quisiera reservar del ${fechaCorta(fechas.desde)} al ${fechaCorta(fechas.hasta)} (${nochesEntreFechas(fechas.desde, fechas.hasta)} noches).` : '';
@@ -111,7 +104,6 @@ const generateWA = (prop, fechas) => {
     return `https://wa.me/${WHATSAPP_NUM}?text=${encodeURIComponent(text)}`;
 };
 
-// Componente de Tarjeta con Carrusel
 const PropertyCard = ({ prop, isFav, onToggleFav, onOpenDetail }) => {
     const [imgIdx, setImgIdx] = useState(0);
 
@@ -155,7 +147,6 @@ const PropertyCard = ({ prop, isFav, onToggleFav, onOpenDetail }) => {
     );
 };
 
-// Datos de la ficha (m², dormitorios, baños): solo los que tienen valor; un complejo muestra sus unidades
 const datosFicha = (p) => {
     if (p.isComplex) return p.unitsAvailable > 0 ? [['fa-hotel', `${p.unitsAvailable} unidad${p.unitsAvailable === 1 ? '' : 'es'} disponible${p.unitsAvailable === 1 ? '' : 's'}`]] : [];
     return [
@@ -166,13 +157,13 @@ const datosFicha = (p) => {
 };
 
 export default function MapaInteractivo({ onGoToAdmin }) {
-    const [vista, setVista] = useState('map');                       // map | list | fav | about (el detalle sale del link #/propiedad/ID)
+    const [vista, setVista] = useState('map');
     const [isLoginModalOpen, setLoginModalOpen] = useState(false);
     const [isClientLoggedIn, setIsClientLoggedIn] = useState(() => {
         return haySesion();
     });
-    const [loginView, setLoginView] = useState('cliente'); // 'cliente' | 'agente'
-    const [clienteModalMode, setClienteModalMode] = useState('login'); // 'login' | 'register'
+    const [loginView, setLoginView] = useState('cliente');
+    const [clienteModalMode, setClienteModalMode] = useState('login');
     const [clienteEmail, setClienteEmail] = useState('');
     const [clientePassword, setClientePassword] = useState('');
     const [clienteNombre, setClienteNombre] = useState('');
@@ -183,7 +174,7 @@ export default function MapaInteractivo({ onGoToAdmin }) {
     const [loginCargando, setLoginCargando] = useState(false);
     const [showProfileDropdown, setShowProfileDropdown] = useState(false);
     const [showProfileModal, setShowProfileModal] = useState(false);
-    const [fotoParaRecortar, setFotoParaRecortar] = useState(null);   // foto elegida, pendiente de recorte
+    const [fotoParaRecortar, setFotoParaRecortar] = useState(null);
     const [profileData, setProfileData] = useState({
         nombre: '',
         apellido: '',
@@ -199,9 +190,9 @@ export default function MapaInteractivo({ onGoToAdmin }) {
     const [sortMethod, setSortMethod] = useState('recent');
 
     const [sidebarProp, setSidebarProp] = useState(null);
-    const [consultaProp, setConsultaProp] = useState(null);   // propiedad sobre la que se está escribiendo una consulta
+    const [consultaProp, setConsultaProp] = useState(null);
     const [imgSel, setImgSel] = useState({ id: null, idx: 0 });
-    const [ocupacionDetalle, setOcupacionDetalle] = useState({ id: null, datos: [] });   // calendario de alquiler temporario
+    const [ocupacionDetalle, setOcupacionDetalle] = useState({ id: null, datos: [] });
     const [fechasSel, setFechasSel] = useState({ id: null, desde: '', hasta: '' });
 
     const [propiedades, setPropiedades] = useState([]);
@@ -213,23 +204,21 @@ export default function MapaInteractivo({ onGoToAdmin }) {
     const mapRef = useRef(null);
     const markersRef = useRef([]);
     const clusterGroupRef = useRef(null);
-    const favoriteMapRef = useRef({}); // Mapea idPropiedad → idFavorito del backend
-    const ajustarRef = useRef(false);  // true cuando el usuario cambió un filtro: el mapa se reencuadra sobre los resultados
+    const favoriteMapRef = useRef({});
+    const ajustarRef = useRef(false);
     const avisoTimer = useRef(null);
 
-    // Mensaje corto flotante (reemplaza a los alert())
     const avisar = useCallback((texto) => {
         setAviso(texto);
         clearTimeout(avisoTimer.current);
         avisoTimer.current = setTimeout(() => setAviso(null), 3800);
     }, []);
 
-    // Cierra la sesión de cliente en este navegador
     const cerrarSesionLocal = () => {
         limpiarSesion();
         ['inmobiliaria_panel', 'inmobiliaria_user', 'cliente_id', 'cliente_nombre',
          'cliente_apellido', 'cliente_telefono', 'cliente_foto', LS_FAV_KEY].forEach(k => {
-            try { localStorage.removeItem(k); } catch { /* sin almacenamiento */ }
+            try { localStorage.removeItem(k); } catch { }
         });
         favoriteMapRef.current = {};
         setFavorites([]);
@@ -239,7 +228,6 @@ export default function MapaInteractivo({ onGoToAdmin }) {
         setProfileData({ nombre: '', apellido: '', username: '', telefono: '', foto: '' });
     };
 
-    // ── Propiedad abierta (viene del link #/propiedad/ID) ──────────────────
     const hash = useSyncExternalStore(suscribirHash, leerHash, () => '');
     const idHash = idDesdeHash(hash);
     const detailProp = useMemo(
@@ -252,7 +240,6 @@ export default function MapaInteractivo({ onGoToAdmin }) {
     const mainImageIdx = imgSel.id === idDetalle ? imgSel.idx : 0;
     const fechasElegidas = fechasSel.id === idDetalle ? fechasSel : { desde: '', hasta: '' };
 
-    // Carga el perfil si ya hay una sesión abierta
     useEffect(() => {
         if (haySesion() && profileData.username === 'loading...') {
             apiFetch('/auth/me')
@@ -275,7 +262,6 @@ export default function MapaInteractivo({ onGoToAdmin }) {
         }
     }, [profileData.username]);
 
-    // Propiedades publicadas (si el servidor falla se muestra un aviso con "Reintentar", nunca datos de ejemplo)
     useEffect(() => {
         let activo = true;
         fetch(`${API_BASE}/propiedades/publicas`)
@@ -292,7 +278,6 @@ export default function MapaInteractivo({ onGoToAdmin }) {
 
     const reintentarCarga = () => { setCargando(true); setErrorCarga(false); setRecarga(n => n + 1); };
 
-    // Favoritos del usuario (se piden al servidor: es la fuente de verdad)
     const cargarFavoritos = useCallback(async () => {
         try {
             const res = await apiFetch('/favoritos/mios');
@@ -307,7 +292,7 @@ export default function MapaInteractivo({ onGoToAdmin }) {
             favoriteMapRef.current = mapa;
             setFavorites(ids);
             guardarJSON(LS_FAV_KEY, ids);
-        } catch { /* sin conexión: quedan los de este dispositivo */ }
+        } catch { }
     }, []);
 
     useEffect(() => {
@@ -318,7 +303,6 @@ export default function MapaInteractivo({ onGoToAdmin }) {
 
     useEffect(() => { guardarJSON(LS_THEME_KEY, darkMode); }, [darkMode]);
 
-    // Escape cierra lo que esté abierto (de arriba hacia abajo)
     useEffect(() => {
         const onKey = (e) => {
             if (e.key !== 'Escape' || consultaProp || fotoParaRecortar) return;
@@ -332,7 +316,6 @@ export default function MapaInteractivo({ onGoToAdmin }) {
         return () => window.removeEventListener('keydown', onKey);
     }, [consultaProp, fotoParaRecortar, showProfileModal, isLoginModalOpen, showProfileDropdown, sidebarProp, expandedFilters]);
 
-    // Un link a una propiedad que ya no está publicada vuelve al inicio con un aviso
     useEffect(() => {
         if (cargando || errorCarga || idHash === null || detailProp) return;
         navegarHash('', true);
@@ -343,7 +326,6 @@ export default function MapaInteractivo({ onGoToAdmin }) {
         document.title = detailProp ? `${detailProp.title} · Inmobiliaria Del Castillo` : 'Inmobiliaria Del Castillo';
     }, [detailProp]);
 
-    // Fechas ocupadas del alquiler temporario abierto
     useEffect(() => {
         if (idDetalle === null || opDetalle !== 'Alquiler Temporario' || !Number.isInteger(idDetalle)) return;
         let activo = true;
@@ -354,7 +336,6 @@ export default function MapaInteractivo({ onGoToAdmin }) {
         return () => { activo = false; };
     }, [idDetalle, opDetalle]);
 
-    // El mapa se redibuja bien al volver a mostrarse
     useEffect(() => {
         if (view !== 'map') return;
         const t = setTimeout(() => mapRef.current?.invalidateSize(), 120);
@@ -373,7 +354,6 @@ export default function MapaInteractivo({ onGoToAdmin }) {
         [propiedades]
     );
 
-    // Filtrado de propiedades (usando datos de la API)
     const filteredProps = useMemo(() => {
         const hayPrecio = filters.minP !== '' || filters.maxP !== '';
         return propiedades.filter(p => {
@@ -381,7 +361,7 @@ export default function MapaInteractivo({ onGoToAdmin }) {
             if (filters.type !== 'all' && p.propertyType !== filters.type) return false;
             if (filters.zone !== 'all' && p.zone !== filters.zone) return false;
             if (hayPrecio) {
-                if (p.moneda !== filters.monedaP) return false;     // no se comparan monedas distintas entre sí
+                if (p.moneda !== filters.monedaP) return false;
                 if (filters.minP !== '' && p.priceNum < Number(filters.minP)) return false;
                 if (filters.maxP !== '' && p.priceNum > Number(filters.maxP)) return false;
             }
@@ -394,7 +374,7 @@ export default function MapaInteractivo({ onGoToAdmin }) {
             return true;
         }).sort((a, b) => {
             if (sortMethod === 'priceAsc' || sortMethod === 'priceDesc') {
-                const m = (ORDEN_MONEDA[a.moneda] ?? 3) - (ORDEN_MONEDA[b.moneda] ?? 3);   // primero dólares, después euros y por último pesos
+                const m = (ORDEN_MONEDA[a.moneda] ?? 3) - (ORDEN_MONEDA[b.moneda] ?? 3);
                 if (m !== 0) return m;
                 return sortMethod === 'priceAsc' ? a.priceNum - b.priceNum : b.priceNum - a.priceNum;
             }
@@ -409,14 +389,12 @@ export default function MapaInteractivo({ onGoToAdmin }) {
         if (window.innerWidth > 768) {
             mapa.panTo([prop.lat, prop.lng - 0.008], {animate: true, duration: 0.5});
         } else {
-            // En el celular la ficha tapa la parte de abajo: el pin queda en la parte de arriba
             const z = mapa.getZoom();
             const punto = mapa.project([prop.lat, prop.lng], z).add([0, window.innerHeight * 0.17]);
             mapa.panTo(mapa.unproject(punto, z), {animate: true, duration: 0.5});
         }
     };
 
-    // Inicialización y actualización de Leaflet con soporte mixto (Exacto + Zona)
     useEffect(() => {
         if (!window.L) return;
 
@@ -438,7 +416,6 @@ export default function MapaInteractivo({ onGoToAdmin }) {
             });
         }
 
-        // Limpiar capas previas
         if (clusterGroupRef.current && mapRef.current) {
             mapRef.current.removeLayer(clusterGroupRef.current);
         }
@@ -457,9 +434,7 @@ export default function MapaInteractivo({ onGoToAdmin }) {
         }
 
         const puntos = [];
-        // Procesar cada propiedad según su configuración de ubicación
         filteredProps.forEach(prop => {
-            // Sin coordenadas válidas la propiedad sigue en el listado, pero no se dibuja en el mapa
             if (!Number.isFinite(prop.lat) || !Number.isFinite(prop.lng)) return;
             puntos.push([prop.lat, prop.lng]);
             let typeClass = prop.operation.replace(/\s+/g, '');
@@ -472,7 +447,6 @@ export default function MapaInteractivo({ onGoToAdmin }) {
             });
 
             if (prop.showExactLocation !== false) {
-                // UBICACIÓN EXACTA: Solo pin directo
                 const marker = window.L.marker([prop.lat, prop.lng], { icon: icon }).on('click', () => handleMarkerClick(prop));
                 if (currentCluster) {
                     currentCluster.addLayer(marker);
@@ -481,7 +455,6 @@ export default function MapaInteractivo({ onGoToAdmin }) {
                     markersRef.current.push(marker);
                 }
             } else {
-                // UBICACIÓN APROXIMADA: Círculo de zona + pin en el centro
                 let typeColor = '#D32F2F';
                 if(prop.operation === 'Alquiler Anual') typeColor = '#1976D2';
                 if(prop.operation === 'Alquiler Temporario') typeColor = '#F57C00';
@@ -510,7 +483,6 @@ export default function MapaInteractivo({ onGoToAdmin }) {
             mapRef.current.addLayer(currentCluster);
         }
 
-        // Si el usuario cambió un filtro, el mapa se acomoda para mostrar los resultados
         if (ajustarRef.current && view === 'map' && mapRef.current) {
             ajustarRef.current = false;
             if (puntos.length === 1) mapRef.current.setView(puntos[0], 16);
@@ -525,7 +497,6 @@ export default function MapaInteractivo({ onGoToAdmin }) {
         if (nueva !== 'map') setSidebarProp(null);
     };
 
-    // Favoritos: el servidor es la fuente de verdad; si algo falla, se avisa y no se cambia nada
     const toggleFavorite = async (id, e) => {
         if (e) e.stopPropagation();
         if (!isClientLoggedIn) return setLoginModalOpen(true);
@@ -566,7 +537,6 @@ export default function MapaInteractivo({ onGoToAdmin }) {
         }
     };
 
-    // Consultar por una propiedad: hay que estar logueado (así el agente sabe quién es y puede responderle)
     const abrirConsulta = (prop) => {
         if (!isClientLoggedIn) return setLoginModalOpen(true);
         setConsultaProp(prop);
@@ -588,10 +558,9 @@ export default function MapaInteractivo({ onGoToAdmin }) {
             if (navigator.share) { await navigator.share({ title: prop.title, text: prop.title, url }); return; }
             await navigator.clipboard.writeText(url);
             avisar('Link copiado. Ya podés pegarlo donde quieras.');
-        } catch { /* el usuario canceló */ }
+        } catch { }
     };
 
-    // ── Acceso (login / registro) ───────────────────────────────────────────
     const postJson = async (ruta, cuerpo) => {
         const res = await apiFetch(ruta, {
             method: 'POST',
@@ -604,7 +573,6 @@ export default function MapaInteractivo({ onGoToAdmin }) {
     const mensajeError = (r, porDefecto) =>
         r.data?.error || (r.status === 429 ? 'Demasiados intentos. Esperá unos minutos e intentá de nuevo.' : porDefecto);
 
-    // Actualizar datos del usuario en UI después del login
     const actualizarUsuario = () => {
         if (!haySesion()) return;
         apiFetch('/auth/me')
@@ -626,7 +594,6 @@ export default function MapaInteractivo({ onGoToAdmin }) {
             .catch(() => setIsClientLoggedIn(true));
     };
 
-    // Devuelve '' si salió bien o el mensaje de error
     const iniciarSesionCliente = async (email, password) => {
         const r = await postJson('/auth/login', { username: email, password });
         if (!r.ok) return mensajeError(r, 'Credenciales inválidas');
@@ -701,7 +668,6 @@ export default function MapaInteractivo({ onGoToAdmin }) {
 
     return (
         <div className={`public-app-body ${darkMode ? 'dark-theme' : ''}`}>
-            {/* TOPBAR */}
             <header className="topbar">
                 <div className="topbar-left">
                     <img src="/Logo Inmobiliaria.jpg" alt="Inmobiliaria Del Castillo" className="topbar-logo" />
@@ -718,7 +684,6 @@ export default function MapaInteractivo({ onGoToAdmin }) {
                         <i className={`fa-solid ${darkMode ? 'fa-sun' : 'fa-moon'}`}></i>
                     </button>
                     {isClientLoggedIn ? (
-                        // DROPDOWN DE PERFIL PARA CLIENTE LOGUEADO
                         <div style={{ position: 'relative' }}>
                             <button
                                 onClick={() => {
@@ -816,7 +781,6 @@ export default function MapaInteractivo({ onGoToAdmin }) {
             </header>
 
             <main className="app-container">
-                {/* BUSCADOR */}
                 {(view === 'map' || view === 'list') && (
                     <div className="search-container">
                         <div className="unified-search-bar">
@@ -889,7 +853,6 @@ export default function MapaInteractivo({ onGoToAdmin }) {
                     </div>
                 )}
 
-                {/* 1. MAP VIEW */}
                 <div id="view-map" className={`view ${view === 'map' ? 'active' : ''}`}>
                     <div id="map-container" style={{ width: '100%', height: '100%' }}></div>
 
@@ -931,7 +894,6 @@ export default function MapaInteractivo({ onGoToAdmin }) {
                     )}
                 </div>
 
-                {/* 2. LIST VIEW */}
                 {view === 'list' && (
                     <div className="view active view-scrollable">
                         <div className="list-container">
@@ -948,7 +910,6 @@ export default function MapaInteractivo({ onGoToAdmin }) {
                     </div>
                 )}
 
-                {/* 3. FAV VIEW */}
                 {view === 'fav' && (
                     <div className="view active view-scrollable">
                         <div className="list-container" style={{paddingTop: 40}}>
@@ -960,7 +921,6 @@ export default function MapaInteractivo({ onGoToAdmin }) {
                     </div>
                 )}
 
-                {/* 4. ABOUT VIEW */}
                 {view === 'about' && (
                     <div className="view active view-scrollable">
                         <div className="list-container" style={{maxWidth: 1000, padding: '40px 20px'}}>
@@ -977,7 +937,6 @@ export default function MapaInteractivo({ onGoToAdmin }) {
                     </div>
                 )}
 
-                {/* 5. DETAIL VIEW */}
                 {view === 'detail' && detailProp && (
                     <div className="view active view-scrollable">
                         <div className="detail-wrapper">
@@ -1098,15 +1057,12 @@ export default function MapaInteractivo({ onGoToAdmin }) {
                 />
             )}
 
-            {/* MODAL LOGIN */}
             <div className={`modal-overlay ${isLoginModalOpen ? 'active' : ''}`} onClick={(e) => { if (e.target === e.currentTarget) setLoginModalOpen(false); }}>
                 <div className="login-box" role="dialog" aria-modal="true" aria-label="Acceso">
                     <button className="btn-close-modal" aria-label="Cerrar" onClick={() => setLoginModalOpen(false)}><i className="fa-solid fa-xmark"></i></button>
                     
-                    {/* ===== VISTA 1: LOGIN CLIENTE (por defecto) ===== */}
                     {loginView === 'cliente' && (
                         <div style={{ padding: '10px 0' }}>
-                            {/* Encabezado */}
                             <div style={{ textAlign: 'center', marginBottom: 20 }}>
                                 <img src="/Logo Inmobiliaria.jpg" alt="Logo" style={{ maxWidth: 120, marginBottom: 10 }} />
                                 <h3 style={{ fontSize: '1.4rem', marginBottom: 5, color: 'var(--color-negro)' }}>
@@ -1117,7 +1073,6 @@ export default function MapaInteractivo({ onGoToAdmin }) {
                                 </p>
                             </div>
                             
-                            {/* Formulario de Login/Registro de Cliente */}
                             <form onSubmit={enviarCliente}>
                                 {clienteModalMode === 'register' && (
                                     <input
@@ -1159,7 +1114,6 @@ export default function MapaInteractivo({ onGoToAdmin }) {
                                 </button>
                             </form>
                             
-                            {/* Toggle login/registro */}
                             <div style={{ textAlign: 'center', marginTop: 15, fontSize: '0.9rem', color: 'var(--color-gris-texto)' }}>
                                 {clienteModalMode === 'register' ? (
                                     <>¿Ya tenés cuenta? <span style={{ color: 'var(--color-rojo)', cursor: 'pointer', fontWeight: 600 }} onClick={() => { setLoginMsg(''); setClienteModalMode('login'); }}>Iniciá sesión aquí</span></>
@@ -1168,10 +1122,8 @@ export default function MapaInteractivo({ onGoToAdmin }) {
                                 )}
                             </div>
                             
-                            {/* Separador */}
                             <hr style={{ border: 'none', borderTop: '1px solid var(--color-gris-borde)', margin: '25px 0' }} />
                             
-                            {/* Enlace al Portal de Agentes */}
                             <div style={{ textAlign: 'center' }}>
                                 <p style={{ fontSize: '0.9rem', color: 'var(--color-gris-texto)', marginBottom: 12 }}>
                                     <i className="fa-solid fa-user-tie" style={{ marginRight: 6 }}></i>
@@ -1200,10 +1152,8 @@ export default function MapaInteractivo({ onGoToAdmin }) {
                         </div>
                     )}
                     
-                    {/* ===== VISTA 2: LOGIN AGENTE ===== */}
                     {loginView === 'agente' && (
                         <div style={{ padding: '10px 0' }}>
-                            {/* Encabezado */}
                             <div style={{ textAlign: 'center', marginBottom: 20 }}>
                                 <i className="fa-solid fa-user-tie" style={{ fontSize: '2.5rem', color: 'var(--color-rojo)', marginBottom: 10 }}></i>
                                 <h3 style={{ fontSize: '1.4rem', marginBottom: 5, color: 'var(--color-negro)' }}>
@@ -1214,10 +1164,9 @@ export default function MapaInteractivo({ onGoToAdmin }) {
                                 </p>
                             </div>
                             
-                            {/* Formulario de Login de Agente */}
                             <form onSubmit={enviarAgente}>
                                 <input
-                                    name="email" type="email" placeholder="tu@correo.com" autoComplete="username"
+                                    name="email" type="text" placeholder="Email o usuario" aria-label="Email o usuario del agente" autoComplete="username"
                                     value={agenteEmail}
                                     onChange={(e) => setAgenteEmail(e.target.value)}
                                     required className="form-input"
@@ -1237,7 +1186,6 @@ export default function MapaInteractivo({ onGoToAdmin }) {
                                 </button>
                             </form>
                             
-                            {/* Botón volver a cliente */}
                             <div style={{ textAlign: 'center', marginTop: 20, paddingTop: 15, borderTop: '1px solid var(--color-gris-borde)' }}>
                                 <button
                                     onClick={() => { setLoginMsg(''); setLoginView('cliente'); }}
@@ -1470,7 +1418,6 @@ export default function MapaInteractivo({ onGoToAdmin }) {
                                     </div>
                                 </form>
 
-                                {/* BOTÓN DE CERRAR SESIÓN */}
                                 <div style={{ marginTop: '20px', paddingTop: '20px', borderTop: '1px solid var(--color-gris-borde)' }}>
                                     <button
                                         onClick={(e) => {
@@ -1506,4 +1453,3 @@ export default function MapaInteractivo({ onGoToAdmin }) {
     );
 }
 
-// Inmobiliaria Del Castillo - Villa Carlos Paz - Córdoba, Argentina

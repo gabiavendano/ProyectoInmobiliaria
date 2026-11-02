@@ -23,16 +23,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-/**
- * Pone al día las restricciones CHECK de las columnas de opciones (enums).
- *
- * Hibernate crea para cada columna de opciones una restricción CHECK con los valores que existían ese día
- * y "ddl-auto=update" no la modifica cuando el sistema suma una opción nueva (por ejemplo el estado
- * "Borrador" de un contrato). Resultado: la base rechaza el guardado con
- * "viola la restricción ..._check". Al arrancar se revisa cada columna de opciones y, si a su restricción
- * le falta algún valor, se reemplaza por otra con todos los valores actuales. Solo agrega valores.
- * Es seguro correrla muchas veces. Si algo falla no detiene el arranque.
- */
 @Component
 @Order(2)
 public class MigracionEnums implements CommandLineRunner {

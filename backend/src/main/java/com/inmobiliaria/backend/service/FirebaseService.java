@@ -63,13 +63,6 @@ public class FirebaseService {
         }
     }
 
-    // ── Token Validation ──────────────────────────────────────────
-
-    /**
-     * Valida un token Firebase e integra la info del usuario desde la
-     * colección usuariosFirebase (Firestore). Retorna el mismo formato que
-     * usaba FirebaseAuthenticationHelper.validarToken().
-     */
     public Map<String, Object> validateToken(String token) {
         if (!initialized) {
             Map<String, Object> resultado = new HashMap<>();
@@ -87,7 +80,7 @@ public class FirebaseService {
             Map<String, Object> resultado = new HashMap<>();
             resultado.put("uid", uid);
             resultado.put("email", decodedToken.getEmail());
-            resultado.put("ok", true);                 // token válido (firma verificada)
+            resultado.put("ok", true);
             resultado.put("existeEnFirestore", doc.exists());
 
             if (doc.exists()) {
@@ -109,8 +102,6 @@ public class FirebaseService {
             return resultado;
         }
     }
-
-    // ── UsuariosFirebase (Firestore) ──────────────────────────────
 
     public Map<String, Object> getUsuarioFirebase(String uid) {
         ensureInitialized();

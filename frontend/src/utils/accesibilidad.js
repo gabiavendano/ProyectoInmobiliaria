@@ -1,4 +1,3 @@
-// Opciones de accesibilidad del usuario (se guardan en este navegador y se aplican al abrir la aplicación).
 const CLAVE = 'inmobiliaria_accesibilidad';
 
 export const TAMANOS = [
@@ -9,13 +8,13 @@ export const TAMANOS = [
 ];
 
 export const OPCIONES_INICIALES = {
-  tamano: 100,            // % del tamaño de letra
-  oscuro: false,          // modo oscuro
-  contraste: false,       // alto contraste
-  sinAnimaciones: false,  // reducir animaciones
-  espaciado: false,       // más espacio entre líneas, letras y palabras
-  fuenteSimple: false,    // tipografía simple (Arial)
-  focoGrande: false,      // contorno de foco más grueso
+  tamano: 100,
+  oscuro: false,
+  contraste: false,
+  sinAnimaciones: false,
+  espaciado: false,
+  fuenteSimple: false,
+  focoGrande: false,
 };
 
 export function leerAccesibilidad() {
@@ -37,10 +36,9 @@ export function leerAccesibilidad() {
 }
 
 export function guardarAccesibilidad(o) {
-  try { localStorage.setItem(CLAVE, JSON.stringify(o)); } catch { /* sin almacenamiento: queda solo en esta sesión */ }
+  try { localStorage.setItem(CLAVE, JSON.stringify(o)); } catch { }
 }
 
-/** Aplica las opciones a la página (tamaño de letra y clases que activan los estilos de index.css). */
 export function aplicarAccesibilidad(o) {
   const r = document.documentElement;
   r.style.fontSize = o.tamano === 100 ? '' : `${o.tamano}%`;
@@ -52,7 +50,6 @@ export function aplicarAccesibilidad(o) {
   r.classList.toggle('a11y-foco-grande', !!o.focoGrande);
 }
 
-/** Para elementos que se comportan como botón pero no son <button>: los hace alcanzables con Tab y activables con Enter o Espacio. */
 export function comoBoton(accion, extra = {}) {
   return {
     role: 'button',

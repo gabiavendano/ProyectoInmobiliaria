@@ -6,17 +6,11 @@ import CobranzaEstadias from "./CobranzaEstadias";
 import ServiciosTab from "./ServiciosTab";
 import RendicionesTab from "./RendicionesTab";
 import AlertasFinanzas from "./AlertasFinanzas";
+import SimuladorContrato from "./SimuladorContrato";
 
-/**
- * Gestión Financiera (Finanzas y Cobros). Todo se guarda en el backend:
- *  - Propietarios y Rendiciones: estado de cuenta, historial por propiedad y rendición mensual.
- *  - Carga Servicios / Prorrateo: servicios por unidad que se suman al cobro del inquilino.
- *  - Cobranza Inquilino: liquidación mensual con mora, servicios y recibo oficial correlativo.
- *  - Movimientos: caja manual (ingresos, egresos, transferencias) con edición y anulación.
- */
 function FinanzasList() {
   const [tabActual, setTabActual] = useState("Cuentas");
-  const [form, setForm] = useState(null);        // null = lista, {} = nuevo, {movimiento} = edición
+  const [form, setForm] = useState(null);
   const [version, setVersion] = useState(0);
   const cambio = () => setVersion((v) => v + 1);
 
@@ -46,6 +40,7 @@ function FinanzasList() {
         <button className={`tab-btn ${tabActual === "Servicios" ? "active" : ""}`} onClick={() => setTabActual("Servicios")}><i className="fa-solid fa-bolt"></i> Carga Servicios / Prorrateo</button>
         <button className={`tab-btn ${tabActual === "Cobro" ? "active" : ""}`} onClick={() => setTabActual("Cobro")}><i className="fa-solid fa-hand-holding-dollar"></i> Cobranza Inquilino</button>
         <button className={`tab-btn ${tabActual === "Estadias" ? "active" : ""}`} onClick={() => setTabActual("Estadias")}><i className="fa-solid fa-suitcase-rolling"></i> Cobranza Estadías</button>
+        <button className={`tab-btn ${tabActual === "Simulador" ? "active" : ""}`} onClick={() => setTabActual("Simulador")}><i className="fa-solid fa-flask"></i> Simulador Contrato y Mora</button>
         <button className={`tab-btn ${tabActual === "Movimientos" ? "active" : ""}`} onClick={() => setTabActual("Movimientos")}><i className="fa-solid fa-list"></i> Movimientos</button>
       </div>
 
@@ -53,6 +48,7 @@ function FinanzasList() {
       {tabActual === "Servicios" && <ServiciosTab />}
       {tabActual === "Cobro" && <CobranzaTab onCambio={cambio} />}
       {tabActual === "Estadias" && <CobranzaEstadias onCambio={cambio} />}
+      {tabActual === "Simulador" && <SimuladorContrato />}
       {tabActual === "Movimientos" && <MovimientosTab version={version} onNuevo={() => setForm({})} onEditar={(m) => setForm({ movimiento: m })} />}
     </div>
   );

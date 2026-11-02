@@ -30,7 +30,6 @@ public class InquilinoContrato {
     @JoinColumn(name = "id_contrato_operacion")
     private ContratoOperacion contratoOperacion;
 
-    // Monto base del contrato
     @Column(name = "monto_base_renta", precision = 12, scale = 2)
     private BigDecimal montoBaseRenta;
 
@@ -43,11 +42,9 @@ public class InquilinoContrato {
     @Column(name = "proximo_aumento")
     private LocalDate proximoAumento;
 
-    // Deudas del inquilino
     @Column(name = "deuda_saldo", precision = 12, scale = 2)
     private BigDecimal deudaSaldo;
 
-    // Servicios prorrateados
     @Column(name = "servicios_importados", precision = 12, scale = 2)
     private BigDecimal serviciosImportados;
 }

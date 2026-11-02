@@ -6,7 +6,6 @@ import {
 import { urlFoto } from "../../utils/fotos";
 import { avisar } from "../../utils/avisos";
 
-// Límites (los mismos que controla el servidor)
 const MAX_FOTOS = 20;
 const MAX_DOCS = 30;
 const MAX_FOTO_MB = 10;
@@ -17,12 +16,6 @@ const TIPOS_FOTO = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const mb = (bytes) => (bytes / (1024 * 1024)).toFixed(1);
 const errorDe = (err) => err.response?.data?.error || err.message;
 
-/**
- * Sección "Multimedia y documentos" de la ficha.
- * - Se puede ARRASTRAR los archivos sobre cada recuadro (o hacer clic para elegirlos).
- * - Si la ficha ya existe, al soltar el archivo se sube y se guarda en el acto.
- * - Si la ficha es nueva (todavía sin número), quedan en espera y se suben al tocar "Guardar Ficha".
- */
 export default function MultimediaPropiedad({ idPropiedad, fotosPend, setFotosPend, docsPend, setDocsPend }) {
   const [fotos, setFotos] = useState([]);
   const [docs, setDocs] = useState([]);
@@ -39,7 +32,6 @@ export default function MultimediaPropiedad({ idPropiedad, fotosPend, setFotosPe
   const inputFotos = useRef(null);
   const inputDocs = useRef(null);
 
-  // Lo que ya está en el servidor
   useEffect(() => {
     if (!idPropiedad) return undefined;
     let vivo = true;
@@ -48,11 +40,9 @@ export default function MultimediaPropiedad({ idPropiedad, fotosPend, setFotosPe
     return () => { vivo = false; };
   }, [idPropiedad]);
 
-  // Miniaturas de las fotos que todavía no se subieron
   const previas = useMemo(() => fotosPend.map(f => ({ f, url: URL.createObjectURL(f) })), [fotosPend]);
   useEffect(() => () => previas.forEach(p => URL.revokeObjectURL(p.url)), [previas]);
 
-  // ── FOTOS: valida, y sube en el acto (ficha existente) o deja en espera (ficha nueva) ──
   const procesarFotos = async (lista) => {
     setOkFotos("");
     const problemas = [];
@@ -86,7 +76,6 @@ export default function MultimediaPropiedad({ idPropiedad, fotosPend, setFotosPe
     setAvisoFotos(problemas.join("\n"));
   };
 
-  // ── DOCUMENTOS ──
   const procesarDocs = async (lista) => {
     setOkDocs("");
     const problemas = [];
@@ -110,7 +99,7 @@ export default function MultimediaPropiedad({ idPropiedad, fotosPend, setFotosPe
           try { await subirDocPropiedad(idPropiedad, f, tipoDoc, ""); subidos++; }
           catch (err) { problemas.push(`"${f.name}": ${errorDe(err)}`); }
         }
-        try { const r = await getDocsPropiedad(idPropiedad); setDocs(r.data); } catch { /* se actualiza al reabrir la ficha */ }
+        try { const r = await getDocsPropiedad(idPropiedad); setDocs(r.data); } catch { }
         if (subidos > 0) setOkDocs(`${subidos} documento(s) guardado(s) como "${tipoDoc}".`);
         setSubiendoDocs(false);
       } else {

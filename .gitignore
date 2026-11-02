@@ -32,3 +32,9 @@ gabi_*.tgz
 # Fotos y documentos subidos desde el panel (no van a GitHub)
 backend/uploads/
 backups/
+
+# Material que no es código
+_to_delete/
+Claude outputs/
+Material Revista Muestra ISAUI 2026/
+Material_Revista_SGI_Elementa.zip

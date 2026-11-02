@@ -74,7 +74,6 @@ public class PropiedadService {
     @PersistenceContext
     private EntityManager em;
 
-    // Campos que el formulario NO maneja: al editar se conservan tal como están en la base
     private static final String[] NO_COPIAR_AL_EDITAR = {
         "idPropiedad", "imagenes", "dateAdded", "linkEscrituraPdf", "linkInformeDominioPdf",
         "rutaCarpetaFotos", "agent", "tipoInternet", "idComplejo"
@@ -87,10 +86,8 @@ public class PropiedadService {
             throw new IllegalArgumentException("El precio debe ser mayor a cero");
         if (p.getTipoInmueble() == null || p.getTipoOperacion() == null || p.getMoneda() == null)
             throw new IllegalArgumentException("Tipo de inmueble, operación y moneda son obligatorios");
-        // Operaciones adicionales: sin repetir la principal ni valores nulos
         if (p.getOperacionesAdicionales() == null) p.setOperacionesAdicionales(new java.util.LinkedHashSet<>());
         p.getOperacionesAdicionales().removeIf(o -> o == null || o == p.getTipoOperacion());
-        // Coordenadas del mapa: van las dos juntas y dentro de rango (el formulario las completa solo a partir de la dirección)
         Double lat = p.getLatitud(), lng = p.getLongitud();
         if ((lat == null) != (lng == null))
             throw new IllegalArgumentException("La latitud y la longitud deben cargarse juntas");
@@ -112,14 +109,12 @@ public class PropiedadService {
         p.setPropietarioActual(dueno);
     }
 
-
-    // ── Link de Google Maps: solo enlaces https de Google Maps (nunca texto libre ni otros sitios) ──
     private static final java.util.Set<String> HOSTS_MAPS = java.util.Set.of(
         "google.com", "www.google.com", "maps.google.com", "google.com.ar", "www.google.com.ar",
         "maps.app.goo.gl", "goo.gl", "g.co");
 
     public static boolean esLinkGoogleMapsValido(String link) {
-        if (link == null || link.isBlank()) return true; // es opcional
+        if (link == null || link.isBlank()) return true;
         String t = link.trim();
         if (t.length() > 500 || t.chars().anyMatch(ch -> Character.isWhitespace(ch) || Character.isISOControl(ch))) return false;
         try {
@@ -128,7 +123,6 @@ public class PropiedadService {
             String host = u.getHost().toLowerCase(Locale.ROOT);
             if (!HOSTS_MAPS.contains(host)) return false;
             String path = u.getPath() == null ? "" : u.getPath();
-            // en google.com / google.com.ar solo vale la parte /maps ; goo.gl solo /maps
             if (host.startsWith("www.google.") || host.startsWith("google.")) return path.startsWith("/maps");
             if (host.equals("goo.gl")) return path.startsWith("/maps");
             return true;
@@ -145,7 +139,6 @@ public class PropiedadService {
         p.setLinkGoogleMaps(l.trim());
     }
 
-    // ── Largos de texto y números no negativos (antes desbordaban la columna y daban un error genérico) ──
     private static void largo(String valor, int max, String campo) {
         if (valor != null && valor.length() > max)
             throw new IllegalArgumentException("\"" + campo + "\" es demasiado largo (máximo " + max + " caracteres)");
@@ -158,7 +151,6 @@ public class PropiedadService {
 
     private static final Set<String> NUMEROS_CON_SIGNO = Set.of("latitud", "longitud", "idPropiedad", "idComplejo");
 
-    /** Revisa por reflexión todos los campos numéricos de la ficha: ninguno puede ser negativo (salvo coordenadas). */
     private static void validarNumerosNoNegativos(Propiedad p) {
         for (java.lang.reflect.Field f : Propiedad.class.getDeclaredFields()) {
             if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
@@ -201,7 +193,6 @@ public class PropiedadService {
         largo(p.getEstadoFicha(), 50, "Estado de la ficha");
         largo(p.getEstadoVerificacion(), 50, "Verificación");
         largo(p.getFuenteVerificacion(), 50, "Fuente de verificación");
-        // Ningún campo numérico (superficies, cantidades, deudas, expensas, medidas…) puede ser negativo
         validarNumerosNoNegativos(p);
         noNegativo(p.getSupTotal(), "Sup. total");
         noNegativo(p.getSupConstruida(), "Sup. construida");
@@ -223,19 +214,17 @@ public class PropiedadService {
             throw new IllegalArgumentException("El año de construcción no es válido");
     }
 
-    /** Alta desde el panel: ignora cualquier id o imágenes que vengan en el pedido. */
     @Transactional
     public Propiedad crear(Propiedad p) {
         p.setIdPropiedad(null);
         p.setImagenes(new ArrayList<>());
-        p.setIdComplejo(null);          // las unidades se crean desde la ficha del complejo
+        p.setIdComplejo(null);
         p.setCantUnidades(0);
         p.setDateAdded(LocalDate.now());
         validar(p);
         return repo.save(p);
     }
 
-    /** Edición desde el panel: actualiza lo que envía el formulario y conserva imágenes, links y fecha de alta. */
     @Transactional
     public Optional<Propiedad> actualizar(Integer id, Propiedad incoming) {
         return repo.findById(id).map(actual -> {
@@ -243,7 +232,6 @@ public class PropiedadService {
             long unidades = repo.countByIdComplejo(id);
             if (unidades > 0 && !Boolean.TRUE.equals(incoming.getEsComplejo()))
                 throw new IllegalArgumentException("Este complejo tiene " + unidades + " unidad(es): no se puede desactivar \"Complejo\" mientras existan.");
-            // Si el formulario no manda el estado, se conserva el actual (antes quedaba en null)
             if (incoming.getEstadoPropiedad() == null) incoming.setEstadoPropiedad(actual.getEstadoPropiedad());
             BeanUtils.copyProperties(incoming, actual, NO_COPIAR_AL_EDITAR);
             actual.setCantUnidades(Boolean.TRUE.equals(actual.getEsComplejo()) ? (int) unidades : 0);
@@ -253,8 +241,6 @@ public class PropiedadService {
         });
     }
 
-    // ───────────────────────────── COMPLEJOS Y UNIDADES ─────────────────────────────
-
     public static String armarPriceStr(BigDecimal precio, Propiedad.Moneda moneda, Propiedad.TipoOperacion op) {
         String simbolo = Monedas.simbolo(moneda == null ? null : moneda.name());
         String sufijo = op == Propiedad.TipoOperacion.AlquilerPermanente ? " / mes"
@@ -263,7 +249,6 @@ public class PropiedadService {
         return simbolo + " " + NumberFormat.getIntegerInstance(java.util.Locale.forLanguageTag("es-AR")).format(v) + sufijo;
     }
 
-    /** La dirección y el punto del mapa son del complejo: las unidades los heredan cada vez que se edita el complejo. */
     private void propagarUbicacionAUnidades(Propiedad c) {
         for (Propiedad u : repo.findByIdComplejoOrderByIdPropiedadAsc(c.getIdPropiedad())) {
             u.setProvincia(c.getProvincia());
@@ -303,7 +288,6 @@ public class PropiedadService {
         return out;
     }
 
-    /** Crea N unidades nuevas (Disponibles) que heredan dirección, punto del mapa, propietario y operación del complejo. */
     @Transactional
     public List<Map<String, Object>> generarUnidades(Integer idComplejo, int cantidad, String prefijo, String tipo, BigDecimal precio) {
         Propiedad c = repo.findById(idComplejo).orElseThrow(() -> new IllegalArgumentException("Propiedad no encontrada"));
@@ -359,12 +343,6 @@ public class PropiedadService {
         return listarUnidades(idComplejo);
     }
 
-    /**
-     * Listado PÚBLICO (mapa): devuelve solo los datos pensados para el sitio web (ver PropiedadPublicaDTO).
-     * Nunca se expone la entidad completa: así no salen propietario, deudas, catastro ni notas internas.
-     * Las unidades de un complejo no salen sueltas: aparecen dentro de su complejo (solo las Disponibles).
-     * Un complejo con todas sus unidades ocupadas deja de publicarse.
-     */
     @Transactional(readOnly = true)
     public List<PropiedadPublicaDTO> listarDisponiblesParaWeb() {
         Map<Integer, Integer> totalPorComplejo = new HashMap<>();
@@ -389,7 +367,6 @@ public class PropiedadService {
         return out;
     }
 
-    /** Cambia solo el estado (por ejemplo "dar de baja" = Inactiva) sin tocar el resto de la ficha. */
     @Transactional
     public Optional<Propiedad> cambiarEstado(Integer id, String estado) {
         Propiedad.EstadoPropiedad nuevo;

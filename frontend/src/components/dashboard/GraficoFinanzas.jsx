@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { nombreMonedaPlural } from "../../utils/monedas";
 
-// Colores del gráfico: dos series categóricas validadas (azul / naranja), con contraste y separación para daltonismo.
 export const COLOR_INGRESOS = "#2a78d6";
 export const COLOR_EGRESOS = "#eb6834";
 
@@ -11,9 +10,8 @@ const Leyenda = ({ color, texto }) => (
   </span>
 );
 
-const ALTO_PLOT = 200;   // px de alto del área de barras
+const ALTO_PLOT = 200;
 
-// Escala "linda": el tope es un múltiplo limpio (1, 2, 2.5, 5 × 10^n) con a lo sumo 5 divisiones
 const escala = (max) => {
   if (!(max > 0)) return { tope: 1, ticks: [0, 1] };
   const exp = Math.pow(10, Math.floor(Math.log10(max)));
@@ -24,8 +22,6 @@ const escala = (max) => {
   return { tope, ticks };
 };
 
-// Columnas agrupadas (Ingresos / Egresos por mes). Hecho con HTML para que se adapte a cualquier ancho de pantalla.
-// datos: [{ clave, etiqueta, ingresos, egresos }]
 export default function GraficoFinanzas({ datos, moneda }) {
   const [hover, setHover] = useState(null);
   const [verTabla, setVerTabla] = useState(false);
@@ -73,7 +69,6 @@ export default function GraficoFinanzas({ datos, moneda }) {
         </p>
       ) : (
         <div style={{ display: "flex" }}>
-          {/* Eje Y */}
           <div style={{ position: "relative", width: "58px", height: `${ALTO_PLOT}px`, flexShrink: 0 }}>
             {ticks.map(t => (
               <span key={t} style={{ position: "absolute", right: "8px", bottom: `${(t / tope) * 100}%`, transform: "translateY(50%)", fontSize: "0.72rem", color: "var(--color-gris-texto)", fontVariantNumeric: "tabular-nums" }}>
@@ -84,12 +79,10 @@ export default function GraficoFinanzas({ datos, moneda }) {
 
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ position: "relative", height: `${ALTO_PLOT}px` }} onMouseLeave={() => setHover(null)}>
-              {/* Líneas de referencia */}
               {ticks.map(t => (
                 <div key={t} style={{ position: "absolute", left: 0, right: 0, bottom: `${(t / tope) * 100}%`, borderTop: "1px solid #E6E5E1" }}></div>
               ))}
 
-              {/* Grupos de barras */}
               <div style={{ position: "absolute", inset: 0, display: "flex" }}>
                 {datos.map((d, i) => (
                   <div
@@ -108,7 +101,6 @@ export default function GraficoFinanzas({ datos, moneda }) {
                 ))}
               </div>
 
-              {/* Tooltip: el valor va primero, el nombre de la serie después */}
               {hover !== null && (
                 <div style={{
                   position: "absolute", top: "-6px", pointerEvents: "none", zIndex: 5,
@@ -128,7 +120,6 @@ export default function GraficoFinanzas({ datos, moneda }) {
               )}
             </div>
 
-            {/* Eje X */}
             <div style={{ display: "flex", marginTop: "6px" }}>
               {datos.map(d => (
                 <div key={d.clave} style={{ flex: 1, textAlign: "center", fontSize: "0.78rem", color: "var(--color-gris-texto)" }}>{d.etiqueta}</div>

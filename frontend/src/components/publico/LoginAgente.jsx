@@ -2,10 +2,6 @@ import { useState } from "react";
 import CampoContrasena from "../common/CampoContrasena";
 import { login, marcarSesion } from "../../services/api";
 
-/**
- * Pantalla de ingreso al Panel de Gestión (agentes y administradores).
- * onIngreso(usuario) se llama cuando el login fue correcto; onVolver() vuelve al mapa público.
- */
 export default function LoginAgente({ onIngreso, onVolver }) {
   const [usuario, setUsuario] = useState("");
   const [password, setPassword] = useState("");

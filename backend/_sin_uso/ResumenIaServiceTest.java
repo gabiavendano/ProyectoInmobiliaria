@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Prueba las piezas del Resumen IA que no necesitan red ni clave (están en el paquete de servicio, se usan por reflexión). */
 class ResumenIaServiceTest {
 
     private static final Class<?> C;
@@ -32,7 +31,7 @@ class ResumenIaServiceTest {
     void huellaCambiaSoloSiCambiaElTexto() throws Exception {
         Class<?>[] t = {String.class};
         Object a = llamar("huella", t, "Casa  con   pileta");
-        assertEquals(a, llamar("huella", t, " Casa con pileta "));   // los espacios no cuentan
+        assertEquals(a, llamar("huella", t, " Casa con pileta "));
         assertNotEquals(a, llamar("huella", t, "Casa con pileta y quincho"));
         assertEquals(64, ((String) a).length());
     }

@@ -6,7 +6,6 @@ import { monedaDeContrato } from "../../utils/monedas";
 
 const mesDe = (iso) => String(iso || "").slice(0, 7);
 
-/** Panel de alertas: inquilinos con deuda y contratos que requieren actualizar el índice. Se calcula con datos reales. */
 export default function AlertasFinanzas({ version }) {
   const [datos, setDatos] = useState(null);
 

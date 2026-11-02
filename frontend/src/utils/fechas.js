@@ -1,4 +1,3 @@
-// Utilidades de fechas ISO (YYYY-MM-DD) sin problemas de zona horaria.
 export const nochesEntreFechas = (a, b) => {
   if (!a || !b) return 0;
   const [y1, m1, d1] = a.split("-").map(Number);

@@ -1,0 +1,11 @@
+target/
+uploads/
+_sin_uso/
+.idea/
+.vscode/
+*.iml
+*.log
+.env
+.env.*
+src/main/resources/application-local.properties
+src/main/resources/firebase-service-account*.json

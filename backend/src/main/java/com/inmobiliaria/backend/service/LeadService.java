@@ -21,10 +21,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-/**
- * Leads web: clientes que se registraron en la página pública.
- * Reúne su actividad (favoritos y consultas) y permite convertirlos en clientes reales de la inmobiliaria.
- */
 @Service
 public class LeadService {
 
@@ -35,7 +31,6 @@ public class LeadService {
     @Autowired private FavoritoRepository favoritoRepo;
     @Autowired private ConsultaRepository consultaRepo;
 
-    /** Los usuarios web tienen un DNI técnico "USR-n" hasta que un agente carga el DNI real. */
     private static boolean esPlaceholder(Persona p) {
         return p.getDniCuit() != null && p.getDniCuit().toUpperCase().startsWith("USR-");
     }
@@ -86,10 +81,6 @@ public class LeadService {
         return out;
     }
 
-    /**
-     * Convierte a un usuario web en cliente: si ya tiene ficha técnica ("USR-n") la completa con el DNI real;
-     * si no, crea una ficha nueva. Queda como Prospecto, origen "Web Propia", con una nota que resume su actividad.
-     */
     @Transactional
     public Persona convertir(Integer idUsuario, String dni, String telefono, String agente) {
         UsuarioAutenticacion u = usuarioRepo.findById(idUsuario)
@@ -110,7 +101,6 @@ public class LeadService {
                 throw new IllegalArgumentException("Ya existe una persona con ese DNI/CUIT: " + otra.getNombreCompleto() + " (ficha #" + otra.getIdPersona() + ")");
         });
 
-        // Teléfono: el que escribe el agente; si no, el del perfil del usuario (si es válido)
         String tel = telefono != null && !telefono.isBlank() ? telefono.trim() : null;
         if (tel != null && !TEL_OK.matcher(tel).matches())
             throw new IllegalArgumentException("El teléfono solo puede tener números, espacios y + ( ) - . (máximo 20 caracteres)");
@@ -133,7 +123,6 @@ public class LeadService {
         p.setCrmFuente("Web Propia");
         p.setCrmEstado("Prospecto");
         if (p.getSegFechaPrimerContacto() == null) p.setSegFechaPrimerContacto(LocalDate.now());
-        // Todavía no se consultó el BCRA: sin nivel y no inhibido
         p.setEstadoBcra(null);
         p.setSituacionBcra("Desconocido");
         p.setInhibido(false);
@@ -158,7 +147,6 @@ public class LeadService {
 
         Persona guardada = personaRepo.save(p);
 
-        // Las consultas quedan vinculadas a la ficha; las nuevas pasan a "Contactada"
         for (Consulta c : consultas) {
             c.setIdPersona(guardada.getIdPersona());
             if ("Nueva".equals(c.getEstado())) c.setEstado("Contactada");

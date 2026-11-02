@@ -16,7 +16,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
-/** Documentos PDF de las operaciones. /api/contratos/** ya exige AGENTE o ADMIN (SecurityConfig). */
 @RestController
 public class ArchivoContratoController {
 

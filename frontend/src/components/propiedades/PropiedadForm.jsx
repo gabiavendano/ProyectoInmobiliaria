@@ -12,13 +12,6 @@ import OpcionesMoneda from "../common/OpcionesMoneda";
 import { simboloMoneda } from "../../utils/monedas";
 import { avisar } from "../../utils/avisos";
 
-// =========================================================================
-// 1. COMPONENTES UI REUTILIZABLES (Afuera para evitar pérdida de foco)
-// =========================================================================
-
-// =========================================================================
-// 2. CONSTANTES Y DICCIONARIOS
-// =========================================================================
 const SUBTIPOS_INMUEBLE = ["- Estándar -", "Dúplex", "Tríplex", "PH", "Loft", "Semipiso", "Piso Completo", "Chalet", "Cabaña", "Casa Quinta", "Nave Industrial"];
 const TIPOS_USO = ["Residencial", "Comercial", "Profesional", "Industrial", "Logístico", "Rural", "Turístico", "Mixto", "Otro"];
 const TIPOS_INTERNET = ["Fibra Óptica", "Cable / ADSL", "Por Aire (Antena)", "Satelital", "Red Celular"];
@@ -39,22 +32,18 @@ const CHK_DESTACADAS = ["Vista al lago", "Vista al río", "Vista a la montaña",
 const CHK_ACCESIBILIDAD = ["Acceso sin escalones", "Ascensor", "Ascensor apto silla ruedas", "Rampas", "Puertas amplias", "Baño adaptado", "Cochera accesible"];
 const CHK_RIESGOS = ["Zona inundable", "Riesgo hídrico", "Deslizamiento", "Zona sísmica", "Riesgo ambiental", "Arroyo", "Barranca"];
 
-// Campos que el backend espera como número / fecha (se arman a partir del modelo Propiedad)
 const CAMPOS_NUM = new Set(["anioAmpliacion", "anioConstruccion", "anioRemodelacion", "antiguedad", "cantAmbientes", "cantBanos", "cantCocheras", "cantCocinas", "cantComedores", "cantDormitorios", "cantLivings", "cantPlantas", "cantSuites", "cantToilettes", "cantUnidades", "comisionPactada", "couExpensas", "deudaExpensas", "deudaInmobiliario", "deudaMuni", "ediCantPisos", "ediCantUnidades", "ediExpensas", "ocpMonto", "precio", "rurHectareas", "supCatastro", "supComunes", "supConstruida", "supCubierta", "supDescubierta", "supHabitable", "supMensura", "supPH", "supPlano", "supPropia", "supRelevada", "supSemicubierta", "supTitulo", "supTotal", "terFondo", "terFondo2", "terFrente", "terFrente2", "terLimDerecho", "terLimFondo", "terLimFrente", "terLimIzquierdo", "terSup", "terSupEsquina"]);
 const CAMPOS_FECHA = new Set(["fechaColocacionCartel", "fechaVencimientoExclusividad", "ocpFechaVencimiento"]);
-// Campos del formulario que el backend no tiene
 const NO_ENVIAR = new Set(["catDepto", "catNomenclatura", "catPedania", "catSubLote", "catSubparcela", "idPropietarioActual"]);
 
 const ESTADOS_FICHA = ["Activa", "En carga", "Archivada"];
 const ESTADOS_VERIF = ["En revisión", "Verificada", "Sin verificar"];
 const FUENTES_VERIF = ["Declaración", "Documentación", "Visita a la propiedad", "Catastro / Registro"];
 const FORMAS_TERRENO = ["", "Regular", "Irregular", "Rectangular", "Cuadrado", "Triangular", "En L"];
-// Si la ficha trae un valor que no está en la lista (cargado antes), se agrega para no perderlo al guardar
 const opcionesCon = (lista, actual) => (actual && !lista.includes(actual) ? [...lista, actual] : lista);
 
 const sinTexto = (v) => v === undefined || v === null || String(v).trim() === "";
 
-// Convierte lo que hay en el formulario en el JSON que entiende el backend (entidad Propiedad)
 const armarPropiedad = (f) => {
   const p = {};
   for (const [k, v] of Object.entries(f)) {
@@ -71,27 +60,22 @@ const armarPropiedad = (f) => {
     }
   }
   if (p.subtipo === "- Estándar -") p.subtipo = null;
-  // Si el check está apagado no se guarda el tipo que quedó elegido por defecto
   if (!f.tieneClimatizacion) p.climatizacionTipo = null;
   if (!f.tieneInternet) { p.internetTipo = null; p.internetProveedor = null; }
   if (!f.tienePileta) { p.piletaTipo = null; p.piletaMedidas = null; }
   p.linkGoogleMaps = validarLinkGoogleMaps(f.linkGoogleMaps).ok ? (String(f.linkGoogleMaps || "").trim() || null) : null;
 
-  // Coordenadas del mapa público
   const lat = sinTexto(f.latitud) ? null : Number(String(f.latitud).replace(",", "."));
   const lng = sinTexto(f.longitud) ? null : Number(String(f.longitud).replace(",", "."));
   p.latitud = Number.isFinite(lat) ? lat : null;
   p.longitud = Number.isFinite(lng) ? lng : null;
 
-  // Título: si no lo escriben se arma solo
   p.titulo = sinTexto(f.titulo)
     ? `${etiquetaTipo(f.tipoInmueble)} en ${f.barrio || f.localidad || "Villa Carlos Paz"}`
     : f.titulo.trim();
 
-  // Propietario: el backend espera el objeto, no el id suelto
   p.propietarioActual = f.idPropietarioActual ? { idPersona: Number(f.idPropietarioActual) } : null;
 
-  // Datos que usa el sitio público (mapa y listado)
   const sup = Math.round(Number(f.supTotal) || Number(f.terSup) || Number(f.supCubierta) || 0);
   p.superficieTotalM2 = sup || null;
   p.superficieCubiertaM2 = Math.round(Number(f.supCubierta) || 0) || null;
@@ -112,7 +96,6 @@ const armarPropiedad = (f) => {
   return p;
 };
 
-// Largos máximos de las columnas de texto del backend
 const LARGOS = {
   titulo: [150, "Título"], calle: [150, "Calle"], numero: [20, "Número"], barrio: [100, "Barrio"],
   localidad: [100, "Localidad"], provincia: [50, "Provincia"], subBarrio: [100, "Sub-barrio"],
@@ -133,7 +116,6 @@ const ETIQUETA_NUM = {
   antiguedad: "Antigüedad", ocpMonto: "Monto de ocupación", ediCantUnidades: "Unidades del edificio",
 };
 
-// Devuelve el primer problema del formulario (o "" si está todo bien)
 const validarFormulario = (f) => {
   for (const [k, [max, nombre]] of Object.entries(LARGOS)) {
     if (String(f[k] ?? "").length > max) return `"${nombre}" es demasiado largo (máximo ${max} caracteres).`;
@@ -156,9 +138,6 @@ const validarFormulario = (f) => {
   return "";
 };
 
-// =========================================================================
-// 3. ESTADO INICIAL BASE DE DATOS
-// =========================================================================
 const VACIO = {
   titulo: "", latitud: "", longitud: "",
   idPropietarioActual: "", esComplejo: false, cantUnidades: 0, unidadIdentificador: "",
@@ -166,7 +145,7 @@ const VACIO = {
   estadoFicha: "Activa", observacionesGenerales: "",
   tipoInmueble: "Casa", subtipo: "- Estándar -", usoActual: "Residencial", usoPotencial: "",
   tipoOperacion: "Venta", operacionesAdicionales: [], estadoPropiedad: "Disponible", 
-  precio: "", moneda: "USD", // <- Campos de precio asegurados
+  precio: "", moneda: "USD",
   
   provincia: "Córdoba", departamentoProv: "Punilla", localidad: "Villa Carlos Paz", 
   barrio: "", subBarrio: "", calle: "", numero: "", pisoDpto: "", torre: "", bloque: "", casaUnidad: "", codigoPostal: "5152",
@@ -211,7 +190,6 @@ const VACIO = {
   ubicacionLlaves: "", tieneCartel: false, tipoCartel: "Balcón", fechaColocacionCartel: ""
 };
 
-// Arma el estado del formulario a partir de una propiedad existente (modo edición)
 const formDesdePropiedad = (pe) => {
   if (!pe) return VACIO;
   const base = { ...VACIO };
@@ -229,8 +207,8 @@ function PropiedadForm({ propiedadEditar, onGuardado, onCancelar, onEditarOtra, 
   const [errores, setErrores] = useState({});
   const [guardando, setGuardando] = useState(false);
   
-  const [fotosPend, setFotosPend] = useState([]);   // fotos elegidas que se suben al guardar
-  const [docsPend, setDocsPend] = useState([]);     // PDF elegidos que se suben al guardar
+  const [fotosPend, setFotosPend] = useState([]);
+  const [docsPend, setDocsPend] = useState([]);
 
   const [secciones, setSecciones] = useState({
     identificacion: true, ubicacion: false, catastro: false, terreno: false, construccion: false,
@@ -241,7 +219,6 @@ function PropiedadForm({ propiedadEditar, onGuardado, onCancelar, onEditarOtra, 
   const linkMaps = validarLinkGoogleMaps(form.linkGoogleMaps);
 
   const [leyendoLink, setLeyendoLink] = useState(false);
-  // Toma las coordenadas del link de Google Maps (primero directo; si es un link corto, el servidor lo abre)
   const coordenadasDelLink = async (link) => {
     const directas = coordenadasDeLink(link);
     if (directas) return directas;
@@ -269,7 +246,6 @@ function PropiedadForm({ propiedadEditar, onGuardado, onCancelar, onEditarOtra, 
       .catch(err => console.error("Error cargando propietarios:", err));
   }, []);
 
-  // Al entrar en modo edición, sube a la parte de arriba donde está el formulario
   useEffect(() => {
     if (!propiedadEditar) return;
     document.querySelector('.main-content')?.scrollTo?.({ top: 0, behavior: 'smooth' });
@@ -280,7 +256,6 @@ function PropiedadForm({ propiedadEditar, onGuardado, onCancelar, onEditarOtra, 
     const { name, value, type, checked } = e.target;
     const val = type === "checkbox" ? checked : value;
     if (name === "tipoOperacion") {
-      // la principal no puede repetirse entre las adicionales
       setForm(prev => ({ ...prev, tipoOperacion: val, operacionesAdicionales: (prev.operacionesAdicionales || []).filter(o => o !== val) }));
       setErrores(prev => (prev[name] ? { ...prev, [name]: undefined } : prev));
       return;
@@ -325,7 +300,6 @@ function PropiedadForm({ propiedadEditar, onGuardado, onCancelar, onEditarOtra, 
     if (problema) { avisar(problema); return; }
     setGuardando(true);
     try {
-      // Si todavía no tiene ubicación en el mapa, se busca sola a partir de la dirección
       let formFinal = form;
       let sinUbicar = false;
       const sinCoordenadas = sinTexto(form.latitud) || sinTexto(form.longitud);
@@ -356,7 +330,6 @@ function PropiedadForm({ propiedadEditar, onGuardado, onCancelar, onEditarOtra, 
         const r = await createPropiedad(payload);
         idGuardada = r.data?.idPropiedad;
       }
-      // Fotos y PDF elegidos: se suben ahora que la ficha ya tiene número
       const fallos = [];
       if (idGuardada && fotosPend.length > 0) {
         try { await subirFotosPropiedad(idGuardada, fotosPend); }
@@ -386,7 +359,6 @@ function PropiedadForm({ propiedadEditar, onGuardado, onCancelar, onEditarOtra, 
   return (
     <div className="card animation-fade-in" style={{padding: 0, overflow: 'hidden'}}>
       
-      {/* DATALIST PARA AUTOCOMPLETADO DE BARRIOS */}
       <datalist id="listaBarrios">
          <option value="Centro" />
          <option value="Villa Domínguez" />
@@ -411,7 +383,6 @@ function PropiedadForm({ propiedadEditar, onGuardado, onCancelar, onEditarOtra, 
 
       <div style={{padding: '30px', backgroundColor: 'var(--color-gris-fondo)'}}>
         
-        {/* COMPLEJOS */}
         <div style={{backgroundColor: '#FFF', padding: '20px', borderRadius: '12px', border: form.esComplejo ? '2px solid var(--color-rojo)' : '1px solid var(--color-gris-borde)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '25px', boxShadow: 'var(--sombra-flat)'}}>
            <div style={{display: 'flex', alignItems: 'center', gap: '15px'}}>
               <div style={{width: '45px', height: '45px', backgroundColor: form.esComplejo ? 'var(--color-rojo)' : '#eee', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: form.esComplejo ? 'white' : '#999', fontSize: '1.2rem'}}><i className="fa-solid fa-hotel"></i></div>
@@ -438,7 +409,6 @@ function PropiedadForm({ propiedadEditar, onGuardado, onCancelar, onEditarOtra, 
 
         <form onSubmit={handleSubmit}>
 
-          {/* SEC 1: IDENTIFICACIÓN, OPERACIÓN Y PRECIO */}
           <div className="accordion-section" style={{backgroundColor: '#fff', borderRadius: '12px', marginBottom: '15px', boxShadow: 'var(--sombra-flat)'}}>
              <AccordionH id="identificacion" title="1. Identificación, Precio y Operación" icon="fa-tag" isOpen={secciones.identificacion} onToggle={toggleSec} />
              {secciones.identificacion && (
@@ -524,7 +494,6 @@ function PropiedadForm({ propiedadEditar, onGuardado, onCancelar, onEditarOtra, 
              )}
           </div>
 
-          {/* SEC 2: UBICACIÓN */}
           <div className="accordion-section" style={{backgroundColor: '#fff', borderRadius: '12px', marginBottom: '15px', boxShadow: 'var(--sombra-flat)'}}>
              <AccordionH id="ubicacion" title="2. Ubicación Geográfica" icon="fa-map-location-dot" isOpen={secciones.ubicacion} onToggle={toggleSec} />
              {secciones.ubicacion && (
@@ -579,7 +548,6 @@ function PropiedadForm({ propiedadEditar, onGuardado, onCancelar, onEditarOtra, 
              )}
           </div>
 
-          {/* SEC 3: CATASTRO */}
           <div className="accordion-section" style={{backgroundColor: '#fff', borderRadius: '12px', marginBottom: '15px', boxShadow: 'var(--sombra-flat)'}}>
              <AccordionH id="catastro" title="3. Catastro, Planos y Sup. Documentales" icon="fa-file-contract" isOpen={secciones.catastro} onToggle={toggleSec} />
              {secciones.catastro && (
@@ -628,7 +596,6 @@ function PropiedadForm({ propiedadEditar, onGuardado, onCancelar, onEditarOtra, 
              )}
           </div>
 
-          {/* SEC 4: TERRENO */}
           <div className="accordion-section" style={{backgroundColor: '#fff', borderRadius: '12px', marginBottom: '15px', boxShadow: 'var(--sombra-flat)'}}>
              <AccordionH id="terreno" title="4. Terreno y Dimensiones" icon="fa-tree" isOpen={secciones.terreno} onToggle={toggleSec} />
              {secciones.terreno && (
@@ -659,7 +626,6 @@ function PropiedadForm({ propiedadEditar, onGuardado, onCancelar, onEditarOtra, 
              )}
           </div>
 
-          {/* SEC 5: CONSTRUCCIÓN */}
           <div className="accordion-section" style={{backgroundColor: '#fff', borderRadius: '12px', marginBottom: '15px', boxShadow: 'var(--sombra-flat)'}}>
              <AccordionH id="construccion" title="5. Construcción y Distribución" icon="fa-trowel-bricks" isOpen={secciones.construccion} onToggle={toggleSec} />
              {secciones.construccion && (
@@ -708,7 +674,6 @@ function PropiedadForm({ propiedadEditar, onGuardado, onCancelar, onEditarOtra, 
              )}
           </div>
 
-          {/* SEC 6: AMBIENTES DETALLADOS */}
           <div className="accordion-section" style={{backgroundColor: '#fff', borderRadius: '12px', marginBottom: '15px', boxShadow: 'var(--sombra-flat)'}}>
              <AccordionH id="ambientes" title="6. Ambientes Detallados (Materiales y Extras)" icon="fa-couch" isOpen={secciones.ambientes} onToggle={toggleSec} />
              {secciones.ambientes && (
@@ -734,7 +699,6 @@ function PropiedadForm({ propiedadEditar, onGuardado, onCancelar, onEditarOtra, 
              )}
           </div>
 
-          {/* SEC 7: INSTALACIONES Y SERVICIOS */}
           <div className="accordion-section" style={{backgroundColor: '#fff', borderRadius: '12px', marginBottom: '15px', boxShadow: 'var(--sombra-flat)'}}>
              <AccordionH id="instalaciones" title="7. Instalaciones, Agua, Gas y Conectividad" icon="fa-faucet-drip" isOpen={secciones.instalaciones} onToggle={toggleSec} />
              {secciones.instalaciones && (
@@ -769,7 +733,6 @@ function PropiedadForm({ propiedadEditar, onGuardado, onCancelar, onEditarOtra, 
              )}
           </div>
 
-          {/* SEC 8: SEGURIDAD Y EDIFICIO */}
           <div className="accordion-section" style={{backgroundColor: '#fff', borderRadius: '12px', marginBottom: '15px', boxShadow: 'var(--sombra-flat)'}}>
              <AccordionH id="extras" title="8. Seguridad, Accesibilidad y Country/Edificio" icon="fa-building-shield" isOpen={secciones.extras} onToggle={toggleSec} />
              {secciones.extras && (
@@ -802,7 +765,6 @@ function PropiedadForm({ propiedadEditar, onGuardado, onCancelar, onEditarOtra, 
              )}
           </div>
 
-          {/* SEC 9: LEGAL */}
           <div className="accordion-section" style={{backgroundColor: '#fff', borderRadius: '12px', marginBottom: '15px', boxShadow: 'var(--sombra-flat)'}}>
              <AccordionH id="legal" title="9. Legal, Registral, Cuentas y Deudas" icon="fa-scale-balanced" isOpen={secciones.legal} onToggle={toggleSec} />
              {secciones.legal && (
@@ -840,7 +802,6 @@ function PropiedadForm({ propiedadEditar, onGuardado, onCancelar, onEditarOtra, 
              )}
           </div>
 
-          {/* SEC 10: RURAL */}
           <div className="accordion-section" style={{backgroundColor: '#fff', borderRadius: '12px', marginBottom: '15px', boxShadow: 'var(--sombra-flat)'}}>
              <AccordionH id="rural" title="10. Propiedad Rural / Campo" icon="fa-tractor" isOpen={secciones.rural} onToggle={toggleSec} />
              {secciones.rural && (
@@ -857,7 +818,6 @@ function PropiedadForm({ propiedadEditar, onGuardado, onCancelar, onEditarOtra, 
              )}
           </div>
 
-          {/* SEC 11: DESCRIPCIONES */}
           <div className="accordion-section" style={{backgroundColor: '#fff', borderRadius: '12px', marginBottom: '15px', boxShadow: 'var(--sombra-flat)'}}>
              <AccordionH id="descripcion" title="11. Ocupación y Descripciones" icon="fa-align-left" isOpen={secciones.descripcion} onToggle={toggleSec} />
              {secciones.descripcion && (
@@ -893,7 +853,6 @@ function PropiedadForm({ propiedadEditar, onGuardado, onCancelar, onEditarOtra, 
              )}
           </div>
 
-          {/* SEC 12: CONDICIONES COMERCIALES Y OPERATIVAS */}
           <div className="accordion-section" style={{backgroundColor: '#fff', borderRadius: '12px', marginBottom: '15px', boxShadow: 'var(--sombra-flat)'}}>
              <AccordionH id="comercial" title="12. Condiciones Comerciales y Operativas" icon="fa-handshake" isOpen={secciones.comercial} onToggle={toggleSec} />
              {secciones.comercial && (
@@ -930,7 +889,6 @@ function PropiedadForm({ propiedadEditar, onGuardado, onCancelar, onEditarOtra, 
              )}
           </div>
 
-          {/* SEC 13: MULTIMEDIA Y DOCUMENTOS PDF */}
           <div className="accordion-section" style={{backgroundColor: '#fff', borderRadius: '12px', marginBottom: '30px', boxShadow: 'var(--sombra-flat)'}}>
              <AccordionH id="multimedia" title="13. Multimedia y Documentación PDF" icon="fa-images" isOpen={secciones.multimedia} onToggle={toggleSec} />
              {secciones.multimedia && (

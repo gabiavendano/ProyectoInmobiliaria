@@ -38,23 +38,19 @@ public class RendicionPropietario {
     @Column(name = "comprobante", length = 50)
     private String comprobante;
 
-    // Propiedades rendidas (denormalizados para la vista del frontend)
     @ElementCollection
     @CollectionTable(name = "Rendicion_Propiedades", joinColumns = @JoinColumn(name = "id_rendicion"))
     @Column(name = "propiedad_nombre")
     private List<String> propiedadesNombres = new ArrayList<>();
 
-    // Gastos generales del complejo
     @ElementCollection
     @CollectionTable(name = "Rendicion_Gastos", joinColumns = @JoinColumn(name = "id_rendicion"))
     private List<GastoRendicion> gastosGenerales = new ArrayList<>();
 
-    // Transferencias parciales
     @ElementCollection
     @CollectionTable(name = "Rendicion_Transferencias", joinColumns = @JoinColumn(name = "id_rendicion"))
     private List<TransferenciaRendicion> transferenciasParciales = new ArrayList<>();
 
-    // Detalle de cobros rendidos (líneas con signo: + alquiler/mora, − honorarios)
     @ElementCollection
     @CollectionTable(name = "Rendicion_Lineas", joinColumns = @JoinColumn(name = "id_rendicion"))
     private List<LineaRendicion> lineas = new ArrayList<>();
@@ -65,7 +61,6 @@ public class RendicionPropietario {
     @Column(name = "id_movimiento")
     private Integer idMovimiento;
 
-    /** Auditoría: usuarios que generaron, marcaron como transferida o anularon la rendición. */
     @Column(name = "generada_por", length = 80)
     private String generadaPor;
 
@@ -75,7 +70,6 @@ public class RendicionPropietario {
     @Column(name = "anulada_por", length = 80)
     private String anuladaPor;
 
-    // Historial de rendiciones (para mostrar en tabla)
     @OneToMany(mappedBy = "rendicionPadre", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<RendicionHistorial> historial = new ArrayList<>();
 
@@ -115,7 +109,6 @@ public class RendicionPropietario {
         @Column(name = "id_historial")
         private Integer idHistorial;
 
-        // @JsonIgnore: evita el ciclo Rendicion → historial → rendicionPadre
         @JsonIgnore
         @ManyToOne
         @JoinColumn(name = "id_rendicion_padre")

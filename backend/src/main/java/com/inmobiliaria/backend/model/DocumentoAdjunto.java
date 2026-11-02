@@ -17,8 +17,6 @@ public class DocumentoAdjunto {
     @Column(name = "id_documento")
     private Integer idDocumento;
 
-    // @JsonIgnore: evita ciclos (Contrato → documentos → contrato) y proxies LAZY en el JSON.
-    // El JSON expone solo los ids (ver getIdOperacion / getIdPropiedad).
     @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_contrato")

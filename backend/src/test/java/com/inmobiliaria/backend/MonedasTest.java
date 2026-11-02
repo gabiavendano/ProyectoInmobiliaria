@@ -11,7 +11,6 @@ import java.math.BigDecimal;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Pesos, dólares y euros. */
 class MonedasTest {
 
     @Test

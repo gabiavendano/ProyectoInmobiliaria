@@ -19,7 +19,7 @@ function LeadsWeb({ onVerClientes }) {
   const [leads, setLeads] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [filtro, setFiltro] = useState("Nueva");
-  const [convirtiendo, setConvirtiendo] = useState(null);   // lead que se está por convertir
+  const [convirtiendo, setConvirtiendo] = useState(null);
   const [dni, setDni] = useState("");
   const [tel, setTel] = useState("");
   const [guardando, setGuardando] = useState(false);

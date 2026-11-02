@@ -23,13 +23,6 @@ import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * Autenticación. Reglas de seguridad importantes:
- *  - /register es público pero SIEMPRE crea usuarios CLIENTE. Solo un ADMIN
- *    autenticado puede crear usuarios AGENTE o ADMIN (mandando "rol").
- *  - El rol de un usuario Firebase nunca se toma de Firestore ni del body.
- *  - Los endpoints /firebase/usuario/** están restringidos a ADMIN en SecurityConfig.
- */
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
@@ -37,21 +30,18 @@ public class AuthController {
     private static final Logger log = LoggerFactory.getLogger(AuthController.class);
     private static final int MIN_PASSWORD = 8;
 
-    /** Nombres y apellidos: sin < ni > (evita código incrustado) ni caracteres de control. Devuelve el problema o null. */
     static String problemaNombre(String valor, String campo) {
         if (valor != null && valor.matches("(?s).*[<>\\p{Cntrl}].*"))
             return "El " + campo + " no puede contener los símbolos < ni > ni caracteres especiales de control";
         return null;
     }
 
-    /** Usuario: letras, números y . _ @ + - (sirve también para un email). Devuelve el problema o null. */
     static String problemaUsuario(String u) {
         if (u == null || !u.matches("[A-Za-z0-9._@+\\-]{3,100}"))
             return "El usuario solo puede tener letras, números y los símbolos . _ @ + - (de 3 a 100 caracteres)";
         return null;
     }
 
-    /** Reglas de contraseña del registro (las mismas que el formulario). Devuelve el problema o null si es válida. */
     static String validarFortaleza(String p, String usuario) {
         if (p == null || p.length() < MIN_PASSWORD) return "La contraseña debe tener al menos " + MIN_PASSWORD + " caracteres";
         if (p.length() > 72) return "La contraseña es demasiado larga (máximo 72 caracteres)";
@@ -68,11 +58,10 @@ public class AuthController {
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private LimiteIntentos limite;
     @Autowired private SesionCookie sesionCookie;
+    @Autowired private com.inmobiliaria.backend.auditoria.Auditoria auditoria;
 
     @Autowired(required = false)
     private FirebaseService firebaseService;
-
-    // ── Helpers ───────────────────────────────────────────────────────────
 
     private Map<String, Object> usuarioDto(UsuarioAutenticacion u) {
         Map<String, Object> m = new LinkedHashMap<>();
@@ -89,14 +78,12 @@ public class AuthController {
 
     private ResponseEntity<?> respuestaConToken(UsuarioAutenticacion u) {
         Map<String, Object> body = new LinkedHashMap<>();
-        // El token NO viaja en el cuerpo: va en una cookie HttpOnly que el JavaScript no puede leer
         body.put("usuario", usuarioDto(u));
         return ResponseEntity.ok()
             .header(HttpHeaders.SET_COOKIE, sesionCookie.crear(jwtProvider.generateToken(u.getUsername())))
             .body(body);
     }
 
-    /** Usuario autenticado en este request (lo setea JwtAuthenticationFilter) o null. */
     private UsuarioAutenticacion usuarioActual() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth != null && auth.getPrincipal() instanceof UsuarioAutenticacion) {
@@ -108,8 +95,6 @@ public class AuthController {
     private static Map<String, Object> error(String mensaje) {
         return Map.of("error", mensaje);
     }
-
-    // ── Login / registro ──────────────────────────────────────────────────
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody Map<String, String> credenciales, HttpServletRequest req) {
@@ -129,15 +114,16 @@ public class AuthController {
             && passwordEncoder.matches(password, u.getPassword());
         if (!ok) {
             limite.loginFallido(clave);
+            auditoria.registrarComo(username.trim(), "LOGIN_FALLIDO", "Usuario", u == null ? null : u.getIdUsuario(), "Credenciales inválidas");
             return ResponseEntity.status(401).body(error("Credenciales inválidas"));
         }
         limite.loginExitoso(clave);
+        auditoria.registrarComo(u.getUsername(), "LOGIN", "Usuario", u.getIdUsuario(), "Inicio de sesión como " + u.getRol());
         u.setFechaUltimoLogin(LocalDate.now());
         usuarioRepository.save(u);
         return respuestaConToken(u);
     }
 
-    /** Cierra la sesión: borra la cookie (público, para poder limpiar también sesiones vencidas). */
     @PostMapping("/logout")
     public ResponseEntity<?> logout() {
         return ResponseEntity.ok()
@@ -168,7 +154,6 @@ public class AuthController {
             return ResponseEntity.badRequest().body(error("El usuario ya existe"));
         }
 
-        // Rol: por defecto CLIENTE. Solo un ADMIN logueado puede elegir otro.
         UsuarioAutenticacion.Rol rolEnum = UsuarioAutenticacion.Rol.CLIENTE;
         String rolPedido = data.get("rol");
         if (rolPedido != null && !rolPedido.isBlank()
@@ -198,8 +183,6 @@ public class AuthController {
         return ResponseEntity.ok(Map.of("ok", true, "mensaje", "Usuario registrado exitosamente", "rol", rolEnum.name()));
     }
 
-    // ── Firebase ──────────────────────────────────────────────────────────
-
     @PostMapping("/firebase/login")
     public ResponseEntity<?> loginConFirebase(@RequestBody Map<String, String> request) {
         String idToken = request.get("idToken");
@@ -227,7 +210,6 @@ public class AuthController {
         }
     }
 
-    /** Registro "desde Firebase": siempre CLIENTE, y solo si Firebase está configurado. */
     @PostMapping("/firebase/register")
     public ResponseEntity<?> registrarDesdeFirebase(@RequestBody FirebaseUsuario firebaseUsuario) {
         if (firebaseService == null || !firebaseService.isInitialized()) {
@@ -237,7 +219,6 @@ public class AuthController {
             return ResponseEntity.badRequest().body(error("idToken requerido"));
         }
         try {
-            // uid y email salen del token verificado por Firebase, nunca de lo que mande el navegador
             Map<String, Object> verificado = firebaseService.validateToken(firebaseUsuario.getIdToken());
             if (!Boolean.TRUE.equals(verificado.get("ok")) || verificado.get("uid") == null || verificado.get("email") == null) {
                 return ResponseEntity.status(401).body(error("Token inválido"));
@@ -294,24 +275,20 @@ public class AuthController {
         }
     }
 
-    // ── Sesión ────────────────────────────────────────────────────────────
-
     @GetMapping("/me")
     public ResponseEntity<?> me() {
         UsuarioAutenticacion actual = usuarioActual();
         if (actual == null) {
             return ResponseEntity.status(401).body(error("No autenticado"));
         }
-        // Releer de la base por si cambió algo desde el login
         return usuarioRepository.findById(actual.getIdUsuario())
             .map(u -> ResponseEntity.ok((Object) usuarioDto(u)))
             .orElse(ResponseEntity.status(404).body(error("Usuario no encontrado")));
     }
 
-    // Formatos de imagen aceptados (SVG queda afuera a propósito: puede llevar scripts)
     private static final java.util.regex.Pattern FOTO_OK =
         java.util.regex.Pattern.compile("^data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$");
-    private static final int FOTO_MAX_CHARS = 300_000;   // ~220 KB de imagen
+    private static final int FOTO_MAX_CHARS = 300_000;
     private static final java.util.regex.Pattern TEL_OK =
         java.util.regex.Pattern.compile("^[0-9+()\\-\\s.]{0,30}$");
 
@@ -326,7 +303,6 @@ public class AuthController {
             return ResponseEntity.status(404).body(error("Usuario no encontrado"));
         }
 
-        // Nombre / apellido: si vienen, no pueden estar vacíos
         if (data.containsKey("nombre")) {
             String nombre = data.get("nombre") == null ? "" : data.get("nombre").trim();
             if (nombre.isEmpty()) return ResponseEntity.badRequest().body(error("El nombre es obligatorio"));
@@ -351,7 +327,6 @@ public class AuthController {
             usuario.setTelefono(tel.isEmpty() ? null : tel);
         }
 
-        // Foto: ausente = no se toca; "" = quitar; data URL = reemplazar
         if (data.containsKey("foto")) {
             String foto = data.get("foto");
             if (foto == null || foto.isBlank()) {

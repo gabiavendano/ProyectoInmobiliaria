@@ -1,6 +1,3 @@
-/* src/components/publico/MapaInteractivo.css */
-
-/* VARIABLES GLOBALES Y TEMA CLARO */
 .public-app-body {
     --color-rojo: #D32F2F; --color-rojo-hover: #B71C1C; 
     --color-blanco: #FFFFFF; --color-negro: #1A1A1A; --color-negro-claro: #333333;
@@ -14,7 +11,6 @@
     transition: background-color 0.3s ease, color 0.3s ease;
 }
 
-/* TEMA OSCURO (DARK MODE COMPLETO) */
 .public-app-body.dark-theme {
     --color-blanco: #1E293B; --color-negro: #F8FAFC; --color-negro-claro: #CBD5E1;
     --color-gris-fondo: #0F172A; --color-gris-borde: #334155; --color-gris-texto: #94A3B8;
@@ -24,7 +20,6 @@
 .public-app-body * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 h1, h2, h3, h4 { color: var(--color-negro); }
 
-/* TOPBAR */
 .public-app-body .topbar { height: var(--topbar-height); background-color: var(--color-blanco); border-bottom: 1px solid var(--color-gris-borde); display: flex; align-items: center; justify-content: space-between; padding: 0 30px; z-index: 1100; position: relative; transition: all 0.3s; }
 .public-app-body .topbar-left { display: flex; align-items: center; gap: 15px; width: 250px; }
 .public-app-body .topbar-left img.topbar-logo { height: 50px; width: auto; object-fit: contain; border-radius: 6px; }
@@ -35,7 +30,6 @@ h1, h2, h3, h4 { color: var(--color-negro); }
 .public-app-body .nav-btn.active { background: var(--color-blanco); color: var(--color-rojo); box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
 .public-app-body .topbar-right { width: 250px; display: flex; justify-content: flex-end; align-items: center; }
 
-/* BOTONES GLOBALES Y FORMULARIOS */
 .public-app-body .btn { padding: 10px 20px; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.95rem; transition: all 0.2s; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
 .public-app-body .btn-negro { background-color: var(--color-negro); color: var(--color-blanco); }
 .public-app-body .btn-negro:hover { opacity: 0.9; box-shadow: var(--sombra-flat); }
@@ -46,7 +40,6 @@ h1, h2, h3, h4 { color: var(--color-negro); }
 .public-app-body .form-input { width: 100%; padding: 12px 15px; margin-bottom: 15px; border: 1px solid var(--color-gris-borde); border-radius: 8px; font-family: inherit; background: var(--color-blanco); color: var(--color-negro); font-size: 0.95rem; outline: none; }
 .public-app-body .form-input:focus { border-color: var(--color-rojo); }
 
-/* BÚSQUEDA Y FILTROS */
 .public-app-body .search-container { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); z-index: 1050; display: flex; flex-direction: column; align-items: center; width: 90%; max-width: 850px; }
 .public-app-body .unified-search-bar { background: var(--color-blanco); opacity: 0.98; backdrop-filter: blur(10px); border-radius: 40px; box-shadow: var(--sombra-flat); border: 1px solid var(--color-gris-borde); display: flex; align-items: center; padding: 8px 12px; width: 100%; transition: all 0.3s; }
 .public-app-body .search-field { flex: 1; display: flex; flex-direction: column; padding: 4px 15px; border-right: 1px solid var(--color-gris-borde); }
@@ -59,7 +52,6 @@ h1, h2, h3, h4 { color: var(--color-negro); }
 .public-app-body .amenities-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .public-app-body .checkbox-lbl { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--color-gris-texto); cursor: pointer; }
 
-/* CONTENEDOR APP Y VISTAS */
 .public-app-body .app-container { flex: 1; position: relative; overflow: hidden; display: flex; }
 .public-app-body .view { display: none; width: 100%; height: 100%; }
 .public-app-body .view.active { display: block; animation: fadeIn 0.3s ease-out; }
@@ -67,7 +59,6 @@ h1, h2, h3, h4 { color: var(--color-negro); }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
 
-/* MAPA Y BOTONES DE ZONA */
 .public-app-body #view-map { position: relative; }
 .public-app-body .btn-search-area, .public-app-body .btn-clear-area { position: absolute; top: 90px; left: 50%; transform: translateX(-50%); z-index: 1000; background: var(--color-negro); color: white; padding: 10px 20px; border-radius: 20px; border: none; font-weight: 600; box-shadow: 0 4px 12px rgba(0,0,0,0.3); cursor: pointer; display: flex; align-items: center; gap: 8px; animation: fadeIn 0.3s; }
 .public-app-body .btn-clear-area { background: var(--color-negro); }
@@ -75,7 +66,6 @@ h1, h2, h3, h4 { color: var(--color-negro); }
 .marker-Venta { background-color: #D32F2F; } .marker-AlquilerAnual { background-color: #1976D2; } .marker-AlquilerTemporario { background-color: #F57C00; } .marker-Permuta { background-color: #7B1FA2; }
 path.leaflet-interactive { cursor: pointer !important; }
 
-/* SIDEBAR DEL MAPA */
 .public-app-body .property-sidebar { position: absolute; top: 20px; right: -420px; width: 400px; height: auto; max-height: calc(100% - 40px); background: var(--color-blanco); border-radius: var(--border-radius); box-shadow: var(--sombra-hover); z-index: 1000; transition: right 0.3s ease; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--color-gris-borde); }
 .public-app-body .property-sidebar.active { right: 20px; }
 .public-app-body .sidebar-header-img { position: relative; height: 240px; width: 100%; background: var(--color-gris-fondo); }
@@ -99,7 +89,6 @@ path.leaflet-interactive { cursor: pointer !important; }
 .public-app-body .btn-volver { background: transparent; border: none; color: var(--color-negro-claro); font-weight: 600; cursor: pointer; font-size: 1rem; padding: 6px 4px; }
 .public-app-body .btn-volver:hover { color: var(--color-rojo); }
 
-/* LISTADO Y TARJETAS CON CARRUSEL */
 .public-app-body .list-container { max-width: 1280px; margin: 0 auto; padding: 120px 20px 90px; }
 .public-app-body .properties-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 30px; }
 .public-app-body .empty-state { text-align: center; padding: 60px 20px; grid-column: 1 / -1; border-radius: var(--border-radius); border: 1px dashed var(--color-gris-borde); color: var(--color-gris-texto);}
@@ -121,7 +110,6 @@ path.leaflet-interactive { cursor: pointer !important; }
 .public-app-body .card-title { font-size: 1.05rem; font-weight: 600; color: var(--color-negro-claro); margin-bottom: 15px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;}
 .public-app-body .card-features { display: flex; flex-wrap: wrap; gap: 8px 15px; font-size: 0.9rem; color: var(--color-gris-texto); border-top: 1px solid var(--color-gris-borde); padding-top: 15px; margin-top: auto; }
 
-/* VISTA DETALLE Y FORMULARIO */
 .public-app-body .detail-wrapper { max-width: 1180px; margin: 30px auto; padding: 0 20px 100px; }
 .public-app-body .ml-layout { display: flex; gap: 25px; align-items: flex-start; }
 .public-app-body .ml-left { flex: 1; background: var(--color-blanco); border-radius: var(--border-radius); border: 1px solid var(--color-gris-borde); overflow: hidden; }
@@ -138,16 +126,13 @@ path.leaflet-interactive { cursor: pointer !important; }
 .public-app-body .btn-whatsapp-large { background: var(--color-whatsapp); color: white; padding: 18px; border-radius: 8px; display: flex; justify-content: center; font-weight: 600; text-decoration: none; margin-bottom: 30px; }
 .public-app-body .contact-form-box { background: var(--color-gris-fondo); padding: 20px; border-radius: 12px; border: 1px solid var(--color-gris-borde); }
 
-/* ABOUT TEXT */
 .public-app-body .about-text { color: var(--color-negro-claro); font-size: 1.05rem; line-height: 1.8; }
 
-/* MODAL LOGIN */
 .public-app-body .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); backdrop-filter: blur(5px); display: none; justify-content: center; align-items: center; z-index: 9999; }
 .public-app-body .modal-overlay.active { display: flex; }
 .public-app-body .login-box { background: var(--color-blanco); width: 100%; max-width: 420px; border-radius: var(--border-radius); padding: 40px; position: relative; text-align: center; border: 1px solid var(--color-gris-borde); box-shadow: var(--sombra-hover); }
 .public-app-body .btn-close-modal { position: absolute; top: 15px; right: 15px; background: transparent; border: none; font-size: 1.5rem; cursor: pointer; color: var(--color-gris-texto); }
 
-/* ELEMENTOS NUEVOS (en escritorio se ven igual que antes) */
 .public-app-body .ml-desc-box { padding: 40px; border-top: 1px solid var(--color-gris-borde); }
 .public-app-body .detail-price { font-size: 1.9rem; font-weight: 700; line-height: 1.15; margin-bottom: 30px; color: var(--color-negro); text-wrap: balance; }
 .public-app-body .price-inputs .form-input { min-width: 0; }
@@ -162,12 +147,10 @@ path.leaflet-interactive { cursor: pointer !important; }
 .public-app-body .mobile-nav { display: none; }
 .public-app-body .btn-fav:focus-visible, .public-app-body .card:focus-visible, .public-app-body .nav-btn:focus-visible,
 .public-app-body .btn:focus-visible, .public-app-body .carousel-btn:focus-visible { outline: 2px solid var(--color-rojo); outline-offset: 2px; }
-/* el corazón de la tarjeta quedaba medio tapado por la foto */
 .public-app-body .card > .btn-fav { z-index: 6; }
 .public-app-body .btn-whatsapp-large { gap: 8px; align-items: center; }
 @keyframes sheetUp { from { transform: translateY(100%); } to { transform: none; } }
 
-/* ═════════ TABLETS Y CELULARES HORIZONTALES (769–1100 px): la barra superior se compacta ═════════ */
 @media (min-width: 769px) and (max-width: 1100px) {
     .public-app-body .topbar { padding: 0 16px; }
     .public-app-body .topbar-left { width: auto; }
@@ -176,12 +159,10 @@ path.leaflet-interactive { cursor: pointer !important; }
     .public-app-body .nav-btn { padding: 10px 14px; white-space: nowrap; }
 }
 
-/* ═════════ CELULARES Y TABLETS CHICAS (el escritorio no cambia) ═════════ */
 @media (max-width: 768px) {
     .public-app-body { --topbar-height: 58px; height: 100vh; height: 100dvh; width: 100%; }
     .public-app-body .app-container { min-height: 0; }
 
-    /* Barra superior */
     .public-app-body .topbar { padding: 0 14px; }
     .public-app-body .topbar-left { width: auto; gap: 10px; }
     .public-app-body .topbar-left img.topbar-logo { height: 40px; }
@@ -189,13 +170,11 @@ path.leaflet-interactive { cursor: pointer !important; }
     .public-app-body .topbar-right { width: auto; gap: 10px !important; }
     .public-app-body .topbar-right .btn { padding: 9px 14px; font-size: 0.9rem; }
 
-    /* Navegación inferior */
     .public-app-body .mobile-nav { display: flex; flex: none; background: var(--color-blanco); border-top: 1px solid var(--color-gris-borde); padding-bottom: env(safe-area-inset-bottom); z-index: 1100; }
     .public-app-body .mobile-nav button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 8px 2px 7px; min-height: 56px; background: transparent; border: none; color: var(--color-gris-texto); font-size: 0.68rem; font-weight: 600; cursor: pointer; font-family: inherit; }
     .public-app-body .mobile-nav button i { font-size: 1.2rem; }
     .public-app-body .mobile-nav button.active { color: var(--color-rojo); }
 
-    /* Buscador compacto */
     .public-app-body .search-container { top: 10px; width: calc(100% - 20px); }
     .public-app-body .unified-search-bar { flex-direction: row; gap: 0; border-radius: 18px; padding: 6px 6px 6px 4px; }
     .public-app-body .search-field { flex: 1 1 0; min-width: 0; width: auto; padding: 2px 8px; border-right: 1px solid var(--color-gris-borde); border-bottom: none; }
@@ -207,7 +186,6 @@ path.leaflet-interactive { cursor: pointer !important; }
     .public-app-body .expanded-filters .form-input { font-size: 16px; }
     .public-app-body .filters-actions .btn, .public-app-body .filters-actions .btn-rojo { min-height: 44px; }
 
-    /* Listado y tarjetas */
     .public-app-body .list-container { padding: 92px 14px 24px; }
     .public-app-body .properties-grid { grid-template-columns: minmax(0, 1fr); gap: 18px; }
     .public-app-body .card { padding: 0; margin-bottom: 0; }
@@ -219,7 +197,6 @@ path.leaflet-interactive { cursor: pointer !important; }
     .public-app-body .carousel-btn { width: 38px; height: 38px; opacity: 0.9; }
     .public-app-body .btn-fav, .public-app-body .close-sidebar { width: 40px; height: 40px; }
 
-    /* Ficha lateral: hoja desde abajo */
     .public-app-body .property-sidebar { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: auto; max-height: 66%; border-radius: 18px 18px 0 0; border-bottom: none; transform: translateY(110%); transition: transform 0.3s ease; }
     .public-app-body .property-sidebar.active { right: 0; transform: none; animation: sheetUp 0.3s ease-out; }
     .public-app-body .sidebar-header-img { height: 150px; flex: none; }
@@ -232,7 +209,6 @@ path.leaflet-interactive { cursor: pointer !important; }
     .public-app-body .btn-details + .btn-details { margin-top: 8px; }
     .public-app-body .leaflet-bottom.leaflet-right { margin-bottom: 4px; }
 
-    /* Detalle */
     .public-app-body .detail-wrapper { margin: 12px auto; padding: 0 12px 24px; }
     .public-app-body .ml-layout { flex-direction: column; gap: 14px; }
     .public-app-body .ml-left { display: contents; }
@@ -246,7 +222,6 @@ path.leaflet-interactive { cursor: pointer !important; }
     .public-app-body .detail-grid { gap: 12px; margin-bottom: 22px; }
     .public-app-body .btn-whatsapp-large { margin-bottom: 18px; padding: 15px; }
 
-    /* Acceso y mensajes */
     .public-app-body .modal-overlay { padding: 12px; }
     .public-app-body .login-box { padding: 26px 20px; max-height: 94dvh; overflow-y: auto; }
     .public-app-body .login-box input { font-size: 16px !important; }

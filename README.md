@@ -4,8 +4,31 @@ Aplicación full-stack para gestión inmobiliaria: clientes, propiedades, contra
 (venta, permuta, alquiler anual y temporario), liquidaciones con mora, finanzas y
 rendiciones a propietarios, más un mapa público de propiedades con favoritos.
 
-- **Backend:** Java 21 · Spring Boot 4 · Spring Security (JWT) · JPA · PostgreSQL
+- **Backend:** Java 25 (LTS) · Spring Boot 4 · Spring Security (JWT) · JPA · PostgreSQL · MongoDB (auditoría) · JavaMail + Thymeleaf · JasperReports + Apache POI
 - **Frontend:** React 19 · Vite · Bootstrap · Leaflet
+- **Infraestructura:** Docker multi-etapa + Docker Compose (PostgreSQL, MongoDB, Mailpit, API y frontend con Nginx)
+
+## Levantar todo con Docker (un solo comando)
+
+Requisito: Docker Desktop. No hace falta tener Java, Maven, Node ni PostgreSQL instalados.
+Copiá `.env.example` como `.env` y completá las claves (para `JWT_SECRET` usá el resultado de `openssl rand -base64 48`).
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+```
+
+| Servicio | Dirección desde tu máquina |
+|---|---|
+| Sitio y panel | http://localhost:5173 |
+| API | http://localhost:8080 |
+| Bandeja de correos de prueba (Mailpit) | http://localhost:8025 |
+| PostgreSQL (DBeaver) | localhost:5434 (configurable con `DB_PUERTO_LOCAL` en `.env`) |
+| MongoDB (Compass / mongosh) | localhost:27018 |
+
+El usuario inicial es `admin` con la contraseña de `ADMIN_INITIAL_PASSWORD`.
+`docker compose down` detiene todo y conserva los datos; `docker compose down -v` borra también la base, la auditoría y los archivos subidos.
+Dentro de Docker la API se conecta a `db:5432`, `mongo:27017` y `mailpit:1025` (nombres de servicio), no a `localhost`.
 
 ## Puesta en marcha
 
@@ -69,6 +92,19 @@ npm run dev                    # http://localhost:5173
 
 `/api/auth/register` **siempre** crea clientes salvo que quien llama sea un ADMIN autenticado.
 
+## Módulos agregados para el parcial
+
+| Tema | Dónde está | Cómo probarlo |
+|---|---|---|
+| MongoDB | `backend/.../auditoria/` (`@Document` `EventoAuditoria`, `EventoAuditoriaRepository`, agregación en `AuditoriaConsultaService`) | Entrar como ADMIN → menú **Auditoría**, o `GET /api/auditoria/resumen` |
+| Reportes | `backend/.../reportes/` + `resources/reportes/movimientos.jrxml` | Finanzas → Movimientos → botones **PDF** y **Excel** (`GET /api/reportes/movimientos.pdf` / `.xlsx`) |
+| Emails | `backend/.../email/` + `resources/templates/email/consulta-nueva.html` | Dejar una consulta desde el mapa logueado como cliente → ver el correo en http://localhost:8025 |
+| Docker | `backend/Dockerfile`, `frontend/Dockerfile`, `docker-compose.yml`, `.env.example` | `docker compose up -d --build` |
+
+Variables nuevas del backend: `MONGO_URI`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SMTP_AUTH`,
+`MAIL_STARTTLS`, `MAIL_FROM`, `MAIL_AVISOS_A`, `APP_URL_PANEL`, `UPLOADS_DIR`.
+Si MongoDB no está corriendo, la API arranca igual (avisa en el log) y solo deja de registrar la auditoría. Sin Docker para la API (con `./mvnw spring-boot:run`), levantá solo MongoDB y Mailpit con `docker compose up -d mongo mailpit` y agregá en `application-local.properties` la línea `spring.mongodb.uri` que figura en `application-local.properties.example` (puerto 27018 y el usuario/clave de tu `.env`).
+
 ## Reglas de negocio principales
 
 - Antes de crear un contrato se validan: estado BCRA (solo situación 1), inhibición
@@ -84,7 +120,7 @@ npm run dev                    # http://localhost:5173
 
 ## Pendientes conocidos
 
-- Generación de PDF (rendición / recibo): los endpoints responden 501 hasta agregar iText.
+- Los PDF de recibo y rendición se siguen generando en el navegador (jsPDF); `/api/render-pdf/*` responde 501.
 - `FacturadorService` tiene cálculos de saldo marcados como TODO.
 - Borrado físico (no lógico) en propiedades, movimientos y rendiciones.
 - Firebase es opcional y está desactivado por defecto.

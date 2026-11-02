@@ -20,7 +20,6 @@ const esTemporario = (c) => c.tipoContrato === "Locacion" && !!c.tempCheckIn;
 const etiquetaTipo = (c) => esTemporario(c) ? "Alq. Temporario" : c.tipoContrato === "Locacion" ? "Alq. Anual" : (ETIQUETA_TIPO[c.tipoContrato] || c.tipoContrato);
 const diasHasta = (f) => { if (!f) return null; const h = new Date(); h.setHours(0, 0, 0, 0); return Math.round((new Date(`${String(f).slice(0, 10)}T00:00:00`) - h) / 86400000); };
 
-// Honorarios de una operación: total, cobrado y pendiente (las partes anuladas no cuentan)
 const resumenHonorarios = (c) => {
   const partes = ["A", "B"].filter(l => c[`honParte${l}Estado`] !== "Anulado");
   const total = partes.reduce((t, l) => t + Number(c[`honParte${l}Monto`] || 0), 0);

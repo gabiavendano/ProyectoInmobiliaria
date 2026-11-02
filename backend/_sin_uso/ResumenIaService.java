@@ -21,27 +21,14 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 
-/**
- * "Resumen IA" del sitio público: un modelo de lenguaje (Claude, de Anthropic) resume la descripción de cada
- * propiedad en 2 o 3 oraciones.
- *
- * Cómo funciona:
- *  - Cada pocos minutos revisa las propiedades disponibles. Si la descripción es larga y cambió desde la última
- *    vez (se compara un hash), pide un resumen nuevo y lo guarda. Las que no cambiaron NO vuelven a llamar a la IA.
- *  - Solo se activa si existe la variable de entorno ANTHROPIC_API_KEY; sin clave no hace nada y el sitio muestra
- *    un extracto de la descripción (sin la etiqueta "Resumen IA").
- *  - Si la IA falla, la propiedad se reintenta más tarde y el sitio sigue funcionando igual.
- */
 @Service
 public class ResumenIaService {
 
     private static final Logger log = LoggerFactory.getLogger(ResumenIaService.class);
 
-    /** Descripciones más cortas que esto no se resumen: ya son un resumen. */
     static final int MINIMO_CARACTERES = 160;
     static final int MAX_DESCRIPCION = 4000;
     static final int MAX_RESUMEN = 420;
-    /** Si se cambia el texto de las instrucciones, subir esta versión para regenerar todos los resúmenes. */
     static final String VERSION_PROMPT = "v1";
     private static final int POR_PASADA = 8;
     private static final long REINTENTO_MS = 15 * 60 * 1000L;
@@ -64,8 +51,6 @@ public class ResumenIaService {
     private boolean avisoSinClave = false;
 
     public boolean activo() { return apiKey != null && !apiKey.isBlank(); }
-
-    // ── Piezas puras (se prueban sin red) ────────────────────────────────────────────────────
 
     static String normalizar(String descripcion) {
         if (descripcion == null) return "";
@@ -92,7 +77,6 @@ public class ResumenIaService {
         return "Título: " + (titulo == null ? "" : titulo.trim()) + "\n\nDescripción a resumir:\n" + d;
     }
 
-    /** Deja la respuesta lista para guardar: sin comillas ni saltos de línea y con un largo razonable. */
     static String limpiarRespuesta(String texto) {
         if (texto == null) return null;
         String t = texto.replaceAll("\\s+", " ").trim();
@@ -113,8 +97,6 @@ public class ResumenIaService {
         }
         return null;
     }
-
-    // ── Llamada a la IA ──────────────────────────────────────────────────────────────────────
 
     private RestClient cliente() {
         if (cliente == null) {
@@ -144,9 +126,6 @@ public class ResumenIaService {
         return limpiarRespuesta(extraerTexto(r));
     }
 
-    // ── Tarea periódica ──────────────────────────────────────────────────────────────────────
-
-    /** Cada 3 minutos (y 30 segundos después de arrancar): pone al día los resúmenes que falten o estén viejos. */
     @Scheduled(initialDelay = 30_000, fixedDelay = 180_000)
     public void actualizarPendientes() {
         if (!activo()) {
@@ -162,7 +141,6 @@ public class ResumenIaService {
             for (Propiedad p : repo.findByEstadoPropiedad(Propiedad.EstadoPropiedad.Disponible)) {
                 String desc = p.getDescripcion();
                 if (!merecerResumen(desc)) {
-                    // Descripción vacía o muy corta: si quedó un resumen viejo, se borra
                     if (p.getAiSummaryHash() != null) {
                         p.setAiSummary(null); p.setAiSummaryHash(null); repo.save(p);
                     }
@@ -177,7 +155,6 @@ public class ResumenIaService {
                 try {
                     String resumen = pedirResumen(p.getTitulo(), desc);
                     if (resumen == null) throw new IllegalStateException("respuesta vacía");
-                    // Se vuelve a leer: si mientras tanto cambiaron la descripción, no se guarda un resumen viejo
                     repo.findById(p.getIdPropiedad()).ifPresent(actual -> {
                         if (huella(actual.getDescripcion()).equals(huella)) {
                             actual.setAiSummary(resumen);
@@ -188,7 +165,6 @@ public class ResumenIaService {
                     reintentos.remove(p.getIdPropiedad());
                 } catch (RuntimeException e) {
                     reintentos.put(p.getIdPropiedad(), ahora + REINTENTO_MS);
-                    // Solo el tipo de error: nunca la clave ni el contenido
                     log.warn("No se pudo generar el resumen IA de la propiedad {} ({})", p.getIdPropiedad(), e.getClass().getSimpleName());
                 }
             }

@@ -7,19 +7,14 @@ const pct = (x) => `${x >= 0 ? "+" : ""}${x.toLocaleString("es-AR", { maximumFra
 const num = (x) => Number(x).toLocaleString("es-AR", { maximumFractionDigits: 4 });
 const aNumero = (s) => Number(String(s ?? "").replace(/\./g, "").replace(",", ".")) || 0;
 
-/**
- * Calculadora de ajuste por IPC / ICL. Solo PROPONE un monto: el usuario decide si lo usa.
- * - IPC: trae el índice del INDEC automáticamente (con carga manual si no se puede).
- * - ICL: el BCRA no se puede consultar desde acá, se cargan los dos valores a mano.
- */
 export default function CalcularAjuste({ indice, mesAjuste, n, alquilerActual, moneda, onUsar, onCerrar }) {
   const ref = useMemo(() => mesesReferencia(mesAjuste, n), [mesAjuste, n]);
   const [desde, setDesde] = useState(ref.desde);
   const [hasta, setHasta] = useState(ref.hasta);
   const [base, setBase] = useState(String(alquilerActual || ""));
-  const [m0, setM0] = useState(null);   // valores corregidos a mano (null = usar los del INDEC)
+  const [m0, setM0] = useState(null);
   const [m1, setM1] = useState(null);
-  const [resp, setResp] = useState(null);   // { clave, serie } | { clave, error }
+  const [resp, setResp] = useState(null);
 
   const esIpc = indice === "IPC";
   const rangoOk = /^\d{4}-\d{2}$/.test(desde) && /^\d{4}-\d{2}$/.test(hasta) && desde < hasta;

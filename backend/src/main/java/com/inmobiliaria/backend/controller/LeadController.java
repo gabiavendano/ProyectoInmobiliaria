@@ -12,7 +12,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Leads web (solo AGENTE / ADMIN, ver SecurityConfig). */
 @RestController
 @RequestMapping("/api/leads")
 public class LeadController {

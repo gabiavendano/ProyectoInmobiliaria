@@ -1,30 +1,25 @@
-// src/components/publico/RecortadorFoto.jsx
-// Editor de recorte para la foto de perfil: arrastrá la imagen para elegir qué parte
-// queda dentro del círculo y usá el zoom para acercar o alejar.
-// Devuelve un JPEG cuadrado de 256x256 (data URL) listo para guardar en el perfil.
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { avisar } from "../../utils/avisos";
 
-const VISOR = 280;      // tamaño del recuadro de edición (px)
-const SALIDA = 256;     // tamaño final de la foto (px)
+const VISOR = 280;
+const SALIDA = 256;
 const ZOOM_MAX = 4;
 
 export default function RecortadorFoto({ src, onCancel, onConfirm }) {
-    const [img, setImg] = useState(null);             // { el, w, h }
+    const [img, setImg] = useState(null);
     const [zoom, setZoom] = useState(1);
-    const [pos, setPos] = useState({ x: 0, y: 0 });   // desplazamiento del centro de la imagen respecto al centro del visor
+    const [pos, setPos] = useState({ x: 0, y: 0 });
     const arrastre = useRef(null);
-    const [moviendo, setMoviendo] = useState(false);   // solo para el cursor
+    const [moviendo, setMoviendo] = useState(false);
 
     useEffect(() => {
         const el = new Image();
         el.onload = () => setImg({ el, w: el.naturalWidth, h: el.naturalHeight });
         el.onerror = () => { avisar('No se pudo leer la imagen'); onCancel(); };
         el.src = src;
-    }, [src]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [src]);
 
-    // La imagen siempre cubre todo el visor (escala mínima = "cover")
     const base = img ? VISOR / Math.min(img.w, img.h) : 1;
     const escala = base * zoom;
     const anchoImg = img ? img.w * escala : 0;
@@ -40,7 +35,6 @@ export default function RecortadorFoto({ src, onCancel, onConfirm }) {
     const cambiarZoom = (nuevo) => {
         const z = Math.min(ZOOM_MAX, Math.max(1, nuevo));
         setZoom(z);
-        // Al cambiar el zoom, reacomoda para no dejar bordes vacíos
         setPos(p => limitar(p, base * z));
     };
 
@@ -60,7 +54,6 @@ export default function RecortadorFoto({ src, onCancel, onConfirm }) {
 
     const confirmar = () => {
         if (!img) return;
-        // Zona de la imagen original que queda dentro del visor
         const lado = VISOR / escala;
         const sx = (0 - VISOR / 2 - pos.x) / escala + img.w / 2;
         const sy = (0 - VISOR / 2 - pos.y) / escala + img.h / 2;
@@ -115,7 +108,6 @@ export default function RecortadorFoto({ src, onCancel, onConfirm }) {
                             }}
                         />
                     )}
-                    {/* Fuera del círculo se ve opaco: lo que queda adentro es lo que se guarda */}
                     <div style={{
                         position: 'absolute', inset: 0, pointerEvents: 'none',
                         background: 'radial-gradient(circle closest-side, transparent 98%, rgba(0,0,0,0.55) 100%)'

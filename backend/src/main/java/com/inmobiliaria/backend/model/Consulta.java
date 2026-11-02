@@ -6,13 +6,6 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 
-/**
- * Consulta que un cliente registrado en la web le hace a la inmobiliaria ("Quiero visitarla", "Quiero más información").
- * Es el "lead": el agente la ve en el panel (Leads web), la marca como contactada y, si avanza, convierte al usuario en cliente.
- *
- * Los datos de contacto y el título de la propiedad se guardan como copia (snapshot): así la consulta sigue
- * siendo legible aunque el usuario cambie su perfil o la propiedad se modifique.
- */
 @Getter
 @Setter
 @Entity
@@ -51,14 +44,12 @@ public class Consulta {
     @Column(name = "fecha", nullable = false)
     private LocalDateTime fecha = LocalDateTime.now();
 
-    // Nueva | Contactada | Descartada
     @Column(name = "estado", length = 20, nullable = false)
     private String estado = "Nueva";
 
     @Column(name = "nota_agente", length = 500)
     private String notaAgente;
 
-    // Se completa cuando el usuario se convierte en cliente (ficha de Personas)
     @Column(name = "id_persona")
     private Integer idPersona;
 }

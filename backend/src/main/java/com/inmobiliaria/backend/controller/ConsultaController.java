@@ -6,6 +6,8 @@ import com.inmobiliaria.backend.model.UsuarioAutenticacion;
 import com.inmobiliaria.backend.repository.ConsultaRepository;
 import com.inmobiliaria.backend.repository.PropiedadRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
+import com.inmobiliaria.backend.email.ConsultaRecibida;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -18,14 +20,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/**
- * Consultas (leads) que llegan desde la web pública.
- *
- *  - POST /api/consultas           → cualquier usuario logueado (un cliente consulta por una propiedad).
- *  - GET/PATCH /api/consultas/**   → solo AGENTE o ADMIN (ver SecurityConfig).
- *
- * El autor SIEMPRE es el usuario del token: nunca se toma de lo que mande el navegador.
- */
 @RestController
 @RequestMapping("/api/consultas")
 public class ConsultaController {
@@ -36,6 +30,7 @@ public class ConsultaController {
 
     @Autowired private ConsultaRepository consultaRepo;
     @Autowired private PropiedadRepository propiedadRepo;
+    @Autowired private ApplicationEventPublisher eventos;
 
     private UsuarioAutenticacion usuarioActual() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
@@ -69,7 +64,6 @@ public class ConsultaController {
         return m;
     }
 
-    // ── Cliente: enviar una consulta ──────────────────────────────────────
     @PostMapping
     public ResponseEntity<?> crear(@RequestBody Map<String, Object> data) {
         UsuarioAutenticacion u = usuarioActual();
@@ -87,7 +81,6 @@ public class ConsultaController {
         if (telefono == null || telefono.isEmpty()) telefono = u.getTelefono();
         if (telefono != null && !TEL_OK.matcher(telefono).matches()) return error(400, "El teléfono solo puede tener números, espacios y + ( ) - .");
 
-        // Freno básico contra spam: máximo 10 consultas por usuario cada 24 horas
         if (consultaRepo.countByIdUsuarioAndFechaAfter(u.getIdUsuario(), LocalDateTime.now().minusHours(24)) >= MAX_POR_DIA) {
             return error(400, "Enviaste demasiadas consultas hoy. Si es urgente, escribinos por WhatsApp.");
         }
@@ -115,6 +108,9 @@ public class ConsultaController {
         c.setMensaje(mensaje);
         c.setHorarioPreferido(horario);
         Consulta guardada = consultaRepo.save(c);
+        eventos.publishEvent(new ConsultaRecibida(guardada.getIdConsulta(), guardada.getNombre(), guardada.getEmail(),
+            guardada.getTelefono(), guardada.getPropiedadTitulo(), guardada.getMensaje(),
+            guardada.getHorarioPreferido(), guardada.getFecha()));
 
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("mensaje", "Recibimos tu consulta. Un agente se va a comunicar con vos.");
@@ -122,7 +118,6 @@ public class ConsultaController {
         return ResponseEntity.ok(body);
     }
 
-    // ── Agentes: listar y gestionar ───────────────────────────────────────
     @GetMapping
     public List<Map<String, Object>> listar(@RequestParam(required = false) String estado) {
         List<Consulta> lista = (estado != null && ESTADOS.contains(estado))

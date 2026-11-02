@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { geocodificarDireccion } from "../../utils/geocodificar";
 
-// Centro de Villa Carlos Paz (vista inicial cuando todavía no hay ubicación)
 const CENTRO = [-31.4241, -64.4978];
 
 const hayNumero = (v) => v !== "" && v !== null && v !== undefined && Number.isFinite(Number(v));
@@ -19,18 +18,13 @@ const COLORES = {
   error: { fondo: "#FFEBEE", texto: "#C62828" },
 };
 
-/**
- * Ubicación de la propiedad en el mapa. La latitud y la longitud se completan solas a partir de la dirección
- * (calle, altura, barrio, localidad y provincia); no hace falta escribirlas. Si el punto no cae justo,
- * se puede arrastrar el pin o tocar el mapa para corregirlo.
- */
 export default function UbicacionMapa({ calle, numero, barrio, localidad, provincia, latitud, longitud, onCambio }) {
   const contenedor = useRef(null);
   const mapa = useRef(null);
   const pin = useRef(null);
-  const ultima = useRef({});          // valores más recientes, para usarlos dentro de temporizadores y eventos del mapa
-  const manual = useRef(false);       // true cuando alguien movió el pin a mano: no se lo pisa al cambiar la dirección
-  const secuencia = useRef(0);        // descarta respuestas viejas si se lanzó otra búsqueda
+  const ultima = useRef({});
+  const manual = useRef(false);
+  const secuencia = useRef(0);
   const claveInicial = useRef(null);
   const [estado, setEstado] = useState({ tipo: "falta", texto: "Completá la calle y la localidad: el punto se ubica solo en el mapa." });
 
@@ -41,7 +35,6 @@ export default function UbicacionMapa({ calle, numero, barrio, localidad, provin
   const tieneUbicacion = hayNumero(latitud) && hayNumero(longitud);
   const leafletListo = typeof window !== "undefined" && !!window.L;
 
-  // ── Búsqueda de la dirección ───────────────────────────────────────────
   const buscar = useCallback(async () => {
     const d = ultima.current;
     if (!String(d.calle ?? "").trim() || !String(d.localidad ?? "").trim()) {
@@ -67,7 +60,6 @@ export default function UbicacionMapa({ calle, numero, barrio, localidad, provin
     }
   }, []);
 
-  // Búsqueda automática: al terminar de escribir la dirección (o al abrir una propiedad que todavía no tiene ubicación)
   const clave = [calle, numero, barrio, localidad, provincia].map(v => String(v ?? "").trim().toLowerCase()).join("|");
   useEffect(() => {
     if (claveInicial.current === null) claveInicial.current = clave;
@@ -75,12 +67,11 @@ export default function UbicacionMapa({ calle, numero, barrio, localidad, provin
     if (manual.current) return;
     if (!String(d.calle ?? "").trim() || !String(d.localidad ?? "").trim()) return;
     const conCoordenadas = hayNumero(d.latitud) && hayNumero(d.longitud);
-    if (conCoordenadas && clave === claveInicial.current) return;   // edición sin tocar la dirección: se respeta lo guardado
+    if (conCoordenadas && clave === claveInicial.current) return;
     const t = setTimeout(buscar, clave === claveInicial.current ? 300 : 1200);
     return () => clearTimeout(t);
   }, [clave, buscar]);
 
-  // ── Mapa ──────────────────────────────────────────────────────────────
   useEffect(() => {
     const L = window.L;
     if (!L || !contenedor.current) return;
@@ -96,7 +87,6 @@ export default function UbicacionMapa({ calle, numero, barrio, localidad, provin
     return () => { clearTimeout(t); m.remove(); mapa.current = null; pin.current = null; };
   }, []);
 
-  // El pin sigue a las coordenadas (vengan de la búsqueda, de un clic o de un arrastre)
   useEffect(() => {
     const L = window.L;
     const m = mapa.current;

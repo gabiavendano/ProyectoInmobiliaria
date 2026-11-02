@@ -27,7 +27,7 @@ public class MovimientoFinanciero {
     private Persona persona;
 
     @Column(name = "tipo", nullable = false, length = 20)
-    private String tipo; // "Ingreso", "Egreso", "Transferencia"
+    private String tipo;
 
     @Column(name = "monto", nullable = false, precision = 12, scale = 2)
     private BigDecimal monto;
@@ -60,16 +60,13 @@ public class MovimientoFinanciero {
     @Column(name = "observaciones", length = 500)
     private String observaciones;
 
-    // Para Transferencia (liquidación a propietario)
     @ManyToOne
     @JoinColumn(name = "id_rendicion")
     private RendicionPropietario rendicion;
 
-    /** null / "Manual" = cargado a mano; "Cobranza", "Rendicion" o "Factura" = generado por otro módulo (se corrige desde allí). */
     @Column(name = "origen", length = 20)
     private String origen;
 
-    /** Auditoría: usuario que cargó y, si corresponde, que anuló el movimiento. */
     @Column(name = "registrado_por", length = 80)
     private String registradoPor;
 

@@ -15,13 +15,6 @@ import java.util.List;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
-/**
- * Lo ÚNICO que el sitio público puede ver de una propiedad.
- * No incluye propietario, deudas, cuentas de servicios, catastro, observaciones internas,
- * ubicación de llaves, comisión, link de Google Maps, etc.
- * Si la propiedad no muestra su dirección exacta, las coordenadas salen corridas (hasta ~200 m)
- * para que no se pueda averiguar el punto real desde la respuesta del servidor.
- */
 public record PropiedadPublicaDTO(
         Integer idPropiedad,
         String titulo,
@@ -49,7 +42,6 @@ public record PropiedadPublicaDTO(
         List<Unidad> unidades
 ) {
 
-    /** Operación principal + adicionales, en ese orden y sin repetir. */
     private static List<String> operacionesDe(Propiedad p) {
         java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
         if (p.getTipoOperacion() != null) out.add(p.getTipoOperacion().name());
@@ -58,7 +50,6 @@ public record PropiedadPublicaDTO(
         return new java.util.ArrayList<>(out);
     }
 
-    /** Unidad disponible de un complejo (solo datos públicos; la dirección es la del complejo). */
     public record Unidad(
             Integer idPropiedad,
             String identificador,
@@ -77,7 +68,6 @@ public record PropiedadPublicaDTO(
         return construir(p, false, 0, List.of());
     }
 
-    /** Complejo con sus unidades libres anidadas. El precio pasa a ser el "Desde" de la unidad más barata (si comparten moneda). */
     public static PropiedadPublicaDTO desdeComplejo(Propiedad c, List<Propiedad> libres, int total) {
         return construir(c, true, total, libres);
     }
@@ -159,10 +149,6 @@ public record PropiedadPublicaDTO(
         return null;
     }
 
-    // ── Ubicación aproximada ──────────────────────────────────────────────
-    // El corrimiento sale de un HMAC con un secreto del servidor: es siempre el mismo para la misma
-    // propiedad (así no se puede promediar varias consultas), pero sin el secreto no se puede deshacer
-    // aunque se conozca esta fórmula y el id de la propiedad.
     private static volatile byte[] secreto = secretoAleatorio();
 
     private static byte[] secretoAleatorio() {
@@ -171,7 +157,6 @@ public record PropiedadPublicaDTO(
         return b;
     }
 
-    /** Lo llama la configuración al arrancar (ver UbicacionPublicaConfig). Con menos de 16 caracteres se ignora. */
     public static void configurarSecreto(String valor) {
         if (valor != null && valor.length() >= 16) secreto = valor.getBytes(StandardCharsets.UTF_8);
     }
@@ -186,7 +171,6 @@ public record PropiedadPublicaDTO(
         }
     }
 
-    /** Corrimiento fijo por propiedad: dirección cualquiera y distancia entre 80 y 200 m. */
     static double[] desplazar(double lat, double lng, int semilla) {
         byte[] h = hmac("ubicacion:" + semilla);
         double u1 = (((h[0] & 0xff) << 8) | (h[1] & 0xff)) / 65536.0;

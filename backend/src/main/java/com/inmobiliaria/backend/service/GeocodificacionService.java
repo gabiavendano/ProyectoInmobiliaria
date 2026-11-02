@@ -15,13 +15,6 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Ubicación con Google Maps:
- *  1) geocodificar(): convierte calle/altura/localidad en coordenadas con la API de Geocodificación de Google
- *     (necesita una clave en la variable de entorno GOOGLE_MAPS_API_KEY o en la propiedad google.maps.api-key).
- *  2) coordenadasDeLink(): abre un link de Google Maps (incluso los cortos maps.app.goo.gl) y saca las coordenadas.
- *     Solo sigue redirecciones que sigan siendo de Google Maps (validadas una por una).
- */
 @Service
 public class GeocodificacionService {
 
@@ -41,7 +34,6 @@ public class GeocodificacionService {
 
     public boolean configurado() { return apiKey != null && !apiKey.isBlank(); }
 
-    /** @return mapa con lat, lng, etiqueta, precision; o null si Google no encontró la dirección */
     @SuppressWarnings("unchecked")
     public Map<String, Object> geocodificar(String direccion) {
         if (!configurado()) throw new IllegalStateException("Google Maps no está configurado en el servidor");
@@ -77,7 +69,6 @@ public class GeocodificacionService {
         return out;
     }
 
-    /** @return {lat,lng} o null si el link no trae coordenadas */
     public Map<String, Object> coordenadasDeLink(String link) {
         String actual = link == null ? "" : link.trim();
         if (!PropiedadService.esLinkGoogleMapsValido(actual) || actual.isEmpty())
@@ -94,7 +85,6 @@ public class GeocodificacionService {
                 String loc = r.headers().firstValue("Location").orElse("");
                 if (loc.isBlank()) return null;
                 String siguiente = URI.create(actual).resolve(loc).toString();
-                // cada redirección tiene que seguir siendo de Google Maps (evita que nos lleven a otro sitio)
                 if (!PropiedadService.esLinkGoogleMapsValido(siguiente)) return null;
                 actual = siguiente;
             }

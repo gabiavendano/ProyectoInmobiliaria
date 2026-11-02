@@ -1,8 +1,6 @@
-// Reglas de contraseña (las mismas que valida el backend en el registro)
 export const MIN_CONTRASENA = 8;
 export const AYUDA_CONTRASENA = "Mínimo 8 caracteres, con una mayúscula, una minúscula y un número.";
 
-/** Devuelve el mensaje del primer problema, o "" si la contraseña es válida. */
 export const validarContrasena = (p, usuario = "") => {
   const v = String(p ?? "");
   if (v.length < MIN_CONTRASENA) return `La contraseña debe tener al menos ${MIN_CONTRASENA} caracteres.`;
