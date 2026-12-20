@@ -425,7 +425,7 @@ public class ContratoService {
         ContratoOperacion c = contratoRepo.findById(id).orElseThrow(() -> new IllegalArgumentException("Contrato no encontrado."));
         if (c.getEstadoContrato() != ContratoOperacion.EstadoContrato.Borrador
                 && c.getEstadoContrato() != ContratoOperacion.EstadoContrato.Vigente)
-            throw new IllegalStateException("Una operación " + c.getEstadoContrato() + " ya no se puede editar.");
+            throw new IllegalStateException("Una operación " + (c.getEstadoContrato() == ContratoOperacion.EstadoContrato.Rescindido ? "rescindida" : "finalizada") + " ya no se puede editar.");
         if (datos.getCompradorInquilino() == null || datos.getCompradorInquilino().getIdPersona() == null)
             throw new IllegalArgumentException("El contrato debe tener un comprador/inquilino asociado.");
 

@@ -7,9 +7,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -46,6 +48,27 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<Map<String, String>> parametroInvalido(MethodArgumentTypeMismatchException e) {
         return ResponseEntity.badRequest().body(Map.of("error", "El valor de «" + e.getName() + "» no es válido."));
+    }
+
+    private static final Map<String, String> NOMBRES_PARAMETROS = Map.of(
+        "mesAno", "el mes (formato AAAA-MM)",
+        "idPropietario", "el propietario",
+        "inicio", "la fecha de inicio",
+        "fin", "la fecha de fin",
+        "direccion", "la dirección",
+        "link", "el link de Google Maps",
+        "q", "el texto a buscar");
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<Map<String, String>> parametroFaltante(MissingServletRequestParameterException e) {
+        String nombre = e.getParameterName();
+        String legible = NOMBRES_PARAMETROS.getOrDefault(nombre, "«" + nombre + "»");
+        return ResponseEntity.badRequest().body(Map.of("error", "Falta un dato obligatorio: " + legible + " (parámetro «" + nombre + "»)."));
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<Map<String, String>> archivoFaltante(MissingServletRequestPartException e) {
+        return ResponseEntity.badRequest().body(Map.of("error", "Falta adjuntar el archivo (campo «" + e.getRequestPartName() + "»)."));
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
