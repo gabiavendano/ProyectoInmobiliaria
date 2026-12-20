@@ -138,7 +138,7 @@ const PropertyCard = ({ prop, isFav, onToggleFav, onOpenDetail }) => {
                 <div className="card-title">{prop.title}</div>
                 <div className="card-features">
                     {prop.isComplex && prop.unitsAvailable > 0 && <span><i className="fa-solid fa-hotel"></i> {prop.unitsAvailable} unidad{prop.unitsAvailable === 1 ? "" : "es"} disponible{prop.unitsAvailable === 1 ? "" : "s"}</span>}
-                    <span><i className="fa-solid fa-ruler-combined"></i> {prop.sqft}m²</span>
+                    {prop.sqft > 0 && <span><i className="fa-solid fa-ruler-combined"></i> {prop.sqft} m²</span>}
                     {prop.beds > 0 && <span><i className="fa-solid fa-bed"></i> {prop.beds}</span>}
                     {prop.baths > 0 && <span><i className="fa-solid fa-bath"></i> {prop.baths}</span>}
                 </div>
